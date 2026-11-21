@@ -171,6 +171,9 @@ public class Rules
         BuildingTypes.ForEach(bt => initializer.ReadObjectTypeArtPropertiesFromINI(bt, iniFile,
             string.IsNullOrWhiteSpace(bt.Image) ? bt.ININame : bt.Image));
 
+        // Phobos Art.Facings entries are art sections of their own, so they are read even if the type has no art section
+        BuildingTypes.ForEach(bt => bt.ArtConfig.ReadArtFacings(bt.ArtFacings, iniFile));
+
         UnitTypes.ForEach(ut => initializer.ReadObjectTypeArtPropertiesFromINI(ut, iniFile,
             string.IsNullOrWhiteSpace(ut.Image) ? ut.ININame : ut.Image));
 
