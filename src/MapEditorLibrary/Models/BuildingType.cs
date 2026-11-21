@@ -36,8 +36,26 @@ public class BuildingType : TechnoType, IArtConfigContainer
     public int EditorZAdjust { get; set; }
     public bool Repairable { get; set; } = true;
 
+    /// <summary>
+    /// Phobos Art.Facings: art sections that give a building of this type its image
+    /// based on the facing it is placed with. The first entry is for facing 0
+    /// (north, top-right on screen), the next ones go clockwise.
+    /// Their image settings are in <see cref="BuildingArtConfig.ArtFacings"/>.
+    /// </summary>
+    [INIKey("Art.Facings")]
+    public List<string> ArtFacings { get; set; } = new List<string>();
+
     public BuildingArtConfig ArtConfig { get; set; } = new BuildingArtConfig();
     public IArtConfig GetArtConfig() => ArtConfig;
+
+    /// <summary>
+    /// Returns which of a type's Art.Facings entries a building with the given facing uses.
+    /// Like in Phobos, each entry covers the facings closest to it.
+    /// </summary>
+    public static int GetArtFacingIndex(byte facing, int entryCount)
+    {
+        return ((facing * entryCount + 128) / 256) % entryCount;
+    }
 
     public override RTTIType WhatAmI() => RTTIType.BuildingType;
 }

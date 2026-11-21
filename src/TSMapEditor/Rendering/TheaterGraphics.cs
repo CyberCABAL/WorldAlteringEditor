@@ -165,6 +165,13 @@ public class TheaterGraphics : ITheater, ITheaterTileData
     public ShapeImage[] TerrainObjectTextures { get; set; }
     public ShapeImage[] BuildingTextures { get; set; }
     public ShapeImage[] BuildingBibTextures { get; set; }
+
+    /// <summary>
+    /// Images of each building type's Phobos Art.Facings entries, or null for types without them.
+    /// An entry whose image could not be loaded is null.
+    /// </summary>
+    public ShapeImage[][] BuildingArtFacingTextures { get; set; }
+
     public VoxelModel[] BuildingTurretModels { get; set; }
     public VoxelModel[] BuildingBarrelModels { get; set; }
     public ShapeImage[] UnitTextures { get; set; }
@@ -191,6 +198,42 @@ public class TheaterGraphics : ITheater, ITheaterTileData
             TurretVoxel = BuildingTurretModels[index],
             BarrelVoxel = BuildingBarrelModels[index]
         };
+    }
+
+    /// <summary>
+    /// Returns the draw params of a building with the given facing,
+    /// with the image of its Phobos Art.Facings entry if its type has them.
+    /// </summary>
+    public CommonDrawParams GetBuildingDrawParams(BuildingType buildingType, byte facing)
+    {
+        int index = buildingType.Index;
+
+        return new CommonDrawParams()
+        {
+            IniName = buildingType.ININame,
+            ShapeImage = GetBuildingImage(buildingType, facing),
+            TurretVoxel = BuildingTurretModels[index],
+            BarrelVoxel = BuildingBarrelModels[index]
+        };
+    }
+
+    /// <summary>
+    /// Returns the image of a building with the given facing: the image of its type's
+    /// Phobos Art.Facings entry for that facing, or the type's own image if there is none
+    /// or it could not be loaded (the game does the same).
+    /// </summary>
+    public ShapeImage GetBuildingImage(BuildingType buildingType, byte facing)
+    {
+        var artFacingTextures = BuildingArtFacingTextures[buildingType.Index];
+
+        if (artFacingTextures != null)
+        {
+            var artFacingTexture = artFacingTextures[BuildingType.GetArtFacingIndex(facing, artFacingTextures.Length)];
+            if (artFacingTexture != null)
+                return artFacingTexture;
+        }
+
+        return BuildingTextures[buildingType.Index];
     }
 
     public CommonDrawParams GetUnitDrawParams(UnitType unitType)
@@ -461,10 +504,21 @@ public class TheaterGraphics : ITheater, ITheaterTileData
 
         BuildingTextures = new ShapeImage[buildingTypes.Count];
         BuildingBibTextures = new ShapeImage[buildingTypes.Count];
+        BuildingArtFacingTextures = new ShapeImage[buildingTypes.Count][];
 
         for (int i = 0; i < buildingTypes.Count; i++)
         {
             var buildingType = buildingTypes[i];
+
+            // Palette override in RA2/YR
+            XNAPalette palette = buildingType.ArtConfig.TerrainPalette ? TheaterPalette : unitPalette;
+            if (!string.IsNullOrWhiteSpace(buildingType.ArtConfig.Palette))
+                palette = GetPaletteOrDefault(buildingType.ArtConfig.Palette + Theater.FileExtension[1..] + ".pal", palette, !buildingType.ArtConfig.TerrainPalette);
+
+            bool affectedByLighting = buildingType.ArtConfig.TerrainPalette && Constants.TerrainPaletteBuildingsAffectedByLighting;
+
+            // Loaded first because they do not need the type's own image
+            BuildingArtFacingTextures[i] = ReadBuildingArtFacingTextures(buildingType, palette, affectedByLighting, spriteSheetPreparation);
 
             string shpFileName;
             if (!string.IsNullOrWhiteSpace(buildingType.ArtConfig.Image))
@@ -515,15 +569,8 @@ public class TheaterGraphics : ITheater, ITheaterTileData
                 }
             }
 
-            // Palette override in RA2/YR
-            XNAPalette palette = buildingType.ArtConfig.TerrainPalette ? TheaterPalette : unitPalette;
-            if (!string.IsNullOrWhiteSpace(buildingType.ArtConfig.Palette))
-                palette = GetPaletteOrDefault(buildingType.ArtConfig.Palette + Theater.FileExtension[1..] + ".pal", palette, !buildingType.ArtConfig.TerrainPalette);
-
             var shpFile = new ShpFile(loadedShpName);
             shpFile.ParseFromBuffer(shpData);
-
-            bool affectedByLighting = buildingType.ArtConfig.TerrainPalette && Constants.TerrainPaletteBuildingsAffectedByLighting;
 
             BuildingTextures[i] = new ShapeImage(graphicsDevice, shpFile, shpData, palette,
                 affectedByLighting, buildingType.ArtConfig.Remapable, spriteSheetPreparation);
@@ -573,6 +620,60 @@ public class TheaterGraphics : ITheater, ITheaterTileData
         }
 
         Logger.Log("Finished loading building textures.");
+    }
+
+    /// <summary>
+    /// Loads the images of a building type's Phobos Art.Facings entries the way Phobos loads them,
+    /// or returns null if the type has no entries. An image that cannot be loaded is left null.
+    /// </summary>
+    private ShapeImage[] ReadBuildingArtFacingTextures(BuildingType buildingType, XNAPalette palette,
+        bool affectedByLighting, SpriteSheetPreparation spriteSheetPreparation)
+    {
+        var artFacings = buildingType.ArtConfig.ArtFacings;
+        if (artFacings.Length == 0)
+            return null;
+
+        var textures = new ShapeImage[artFacings.Length];
+
+        for (int i = 0; i < artFacings.Length; i++)
+        {
+            var artFacing = artFacings[i];
+
+            bool useTheaterExtension = artFacing.Theater ?? buildingType.ArtConfig.Theater;
+            string shpFileName = artFacing.ImageName + (useTheaterExtension ? Theater.FileExtension : SHP_FILE_EXTENSION);
+
+            // Like the game, Phobos swaps the second letter of names like GAxxx, NTxxx, CAxxx or YTxxx
+            // for the theater letter, and falls back to the generic letter if that file does not exist
+            bool hasTheaterLetter = shpFileName.Length > 2 &&
+                "GNCY".Contains(char.ToUpperInvariant(shpFileName[0])) &&
+                "AT".Contains(char.ToUpperInvariant(shpFileName[1]));
+
+            if (hasTheaterLetter)
+                shpFileName = shpFileName.Substring(0, 1) + Theater.NewTheaterBuildingLetter + shpFileName.Substring(2);
+
+            byte[] shpData = fileManager.LoadFile(shpFileName);
+
+            if (shpData == null && hasTheaterLetter)
+            {
+                shpFileName = shpFileName.Substring(0, 1) + Constants.NewTheaterGenericLetter + shpFileName.Substring(2);
+                shpData = fileManager.LoadFile(shpFileName);
+            }
+
+            if (shpData == null)
+            {
+                Logger.Log($"WARNING: Building {buildingType.ININame} could not load the image {shpFileName} of its Art.Facings entry [{artFacing.ArtSection}]. " +
+                    "Buildings using that entry are drawn with the type's own image, like in the game.");
+                continue;
+            }
+
+            var shpFile = new ShpFile(shpFileName);
+            shpFile.ParseFromBuffer(shpData);
+
+            textures[i] = new ShapeImage(graphicsDevice, shpFile, shpData, palette,
+                affectedByLighting, buildingType.ArtConfig.Remapable, spriteSheetPreparation);
+        }
+
+        return textures;
     }
 
     public void ReadAlphaImages(Rules rules)
@@ -1325,6 +1426,7 @@ public class TheaterGraphics : ITheater, ITheaterTileData
 
         TerrainObjectTextures = null;
         BuildingTextures = null;
+        BuildingArtFacingTextures = null;
         BuildingTurretModels = null;
         BuildingBarrelModels = null;
         UnitTextures = null;
