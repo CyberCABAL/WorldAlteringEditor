@@ -152,6 +152,43 @@ public class PowerUpAnimArtConfig
     public int YSort { get; set; }
 }
 
+/// <summary>
+/// The image settings of one Phobos Art.Facings entry, read from its own art section.
+/// Only the image comes from this section, everything else from the building type's art section.
+/// </summary>
+public class BuildingArtFacing
+{
+    public BuildingArtFacing(string artSection)
+    {
+        ArtSection = artSection;
+    }
+
+    public string ArtSection { get; }
+
+    /// <summary>
+    /// Image= of the art section, or null if it is not set.
+    /// </summary>
+    public string Image { get; private set; }
+
+    /// <summary>
+    /// Theater= of the art section, or null to use the building type's value.
+    /// </summary>
+    public bool? Theater { get; private set; }
+
+    /// <summary>
+    /// The SHP file name without its extension: Image= if set, otherwise the art section's name.
+    /// </summary>
+    public string ImageName => string.IsNullOrWhiteSpace(Image) ? ArtSection : Image;
+
+    public void ReadFromIniSection(IniSection iniSection)
+    {
+        Image = iniSection.GetStringValue(nameof(Image), Image);
+
+        if (iniSection.KeyExists(nameof(Theater)))
+            Theater = iniSection.GetBooleanValue(nameof(Theater), false);
+    }
+}
+
 public class BuildingArtConfig : IArtConfig
 {
     public BuildingArtConfig() { }
@@ -174,6 +211,11 @@ public class BuildingArtConfig : IArtConfig
     /// Palette override introduced in Red Alert 2.
     /// </summary>
     public string Palette { get; set; }
+
+    /// <summary>
+    /// Image settings of the building type's Phobos Art.Facings entries, in the same order.
+    /// </summary>
+    public BuildingArtFacing[] ArtFacings { get; set; } = Array.Empty<BuildingArtFacing>();
 
     private static readonly List<(string Name, string[] Suffixes)> BuildingAnimClasses = new()
     {
@@ -227,6 +269,32 @@ public class BuildingArtConfig : IArtConfig
         {
             PowerUpAnimConfigs[i].ReadFromIniSection(iniSection, i + 1);
         }
+    }
+
+    /// <summary>
+    /// Reads the image settings of the building type's Phobos Art.Facings entries from an art INI.
+    /// An entry keeps the settings an earlier art INI gave its section, so later INIs only override.
+    /// </summary>
+    public void ReadArtFacings(List<string> artSections, IniFile artIni)
+    {
+        // Like Phobos, ignore whitespace around the entries and skip empty ones
+        var artSectionNames = artSections.Select(s => s.Trim()).Where(s => s.Length > 0).ToArray();
+        var artFacings = new BuildingArtFacing[artSectionNames.Length];
+
+        for (int i = 0; i < artSectionNames.Length; i++)
+        {
+            string artSectionName = artSectionNames[i];
+            var artFacing = Array.Find(ArtFacings, af => af.ArtSection == artSectionName) ?? new BuildingArtFacing(artSectionName);
+
+            // A missing art section is fine, Phobos then uses the section name as the image name
+            var artSection = artIni.GetSection(artSectionName);
+            if (artSection != null)
+                artFacing.ReadFromIniSection(artSection);
+
+            artFacings[i] = artFacing;
+        }
+
+        ArtFacings = artFacings;
     }
 
     /// <summary>

@@ -80,7 +80,8 @@ public sealed class BuildingRenderer : ObjectRenderer<Structure>
         return CellMath.GetDepthForPixel(lowerPoint.Y, gameObject.Position, Map);
     }
 
-    protected override CommonDrawParams GetDrawParams(Structure gameObject) => TheaterGraphics.GetBuildingDrawParams(gameObject.ObjectType);
+    // The facing picks the image of Phobos Art.Facings buildings
+    protected override CommonDrawParams GetDrawParams(Structure gameObject) => TheaterGraphics.GetBuildingDrawParams(gameObject.ObjectType, gameObject.Facing);
 
     protected override bool ShouldRenderReplacementText(Structure gameObject)
     {

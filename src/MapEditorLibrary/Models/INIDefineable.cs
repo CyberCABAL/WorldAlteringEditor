@@ -1,5 +1,6 @@
 ﻿using Rampastring.Tools;
 using System.Globalization;
+using System.Reflection;
 
 namespace MapEditorLibrary.Models;
 
@@ -25,6 +26,21 @@ public class INIAttribute : Attribute
     }
 }
 
+/// <summary>
+/// Sets the INI key of a property when the key cannot be the property's name,
+/// for example Ares and Phobos keys that contain dots, like "Art.Facings".
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public class INIKeyAttribute : Attribute
+{
+    public string Key { get; }
+
+    public INIKeyAttribute(string key)
+    {
+        Key = key;
+    }
+}
+
 public abstract class INIDefineable
 {
     /// <summary>
@@ -32,6 +48,15 @@ public abstract class INIDefineable
     /// </summary>
     [INI(false)]
     public BooleanStringStyle BooleanStringStyle { get; set; } = BooleanStringStyle.YESNO_LOWERCASE;
+
+    /// <summary>
+    /// Returns the INI key of a property: its <see cref="INIKeyAttribute"/> key if it has one, otherwise its name.
+    /// </summary>
+    private static string GetIniKey(PropertyInfo property)
+    {
+        var iniKeyAttribute = (INIKeyAttribute)Attribute.GetCustomAttribute(property, typeof(INIKeyAttribute));
+        return iniKeyAttribute?.Key ?? property.Name;
+    }
 
     public void ReadPropertiesFromIniSection(IniSection iniSection)
     {
@@ -51,12 +76,14 @@ public abstract class INIDefineable
                 }
             }
 
+            string key = GetIniKey(property);
+
             if (propertyType.IsEnum)
             {
                 if (!property.CanWrite)
                     continue;
 
-                string value = iniSection.GetStringValue(property.Name, string.Empty);
+                string value = iniSection.GetStringValue(key, string.Empty);
 
                 if (string.IsNullOrEmpty(value))
                     continue;
@@ -71,43 +98,50 @@ public abstract class INIDefineable
                 continue;
 
             if (propertyType.Equals(typeof(int)))
-                setter.Invoke(this, new object[] { iniSection.GetIntValue(property.Name, (int)property.GetValue(this, null)) });
+                setter.Invoke(this, new object[] { iniSection.GetIntValue(key, (int)property.GetValue(this, null)) });
             else if (propertyType.Equals(typeof(double)))
-                setter.Invoke(this, new object[] { iniSection.GetDoubleValue(property.Name, (double)property.GetValue(this, null)) });
+                setter.Invoke(this, new object[] { iniSection.GetDoubleValue(key, (double)property.GetValue(this, null)) });
             else if (propertyType.Equals(typeof(float)))
-                setter.Invoke(this, new object[] { iniSection.GetSingleValue(property.Name, (float)property.GetValue(this, null)) });
+                setter.Invoke(this, new object[] { iniSection.GetSingleValue(key, (float)property.GetValue(this, null)) });
             else if (propertyType.Equals(typeof(bool)))
-                setter.Invoke(this, new object[] { iniSection.GetBooleanValue(property.Name, (bool)property.GetValue(this, null)) });
+                setter.Invoke(this, new object[] { iniSection.GetBooleanValue(key, (bool)property.GetValue(this, null)) });
             else if (propertyType.Equals(typeof(string)))
-                setter.Invoke(this, new object[] { iniSection.GetStringValue(property.Name, (string)property.GetValue(this, null)) });
+                setter.Invoke(this, new object[] { iniSection.GetStringValue(key, (string)property.GetValue(this, null)) });
             else if (propertyType.Equals(typeof(byte)))
-                setter.Invoke(this, new object[] { (byte)Math.Min(byte.MaxValue, iniSection.GetIntValue(property.Name, (byte)property.GetValue(this, null))) });
+                setter.Invoke(this, new object[] { (byte)Math.Min(byte.MaxValue, iniSection.GetIntValue(key, (byte)property.GetValue(this, null))) });
             else if (propertyType.Equals(typeof(char)))
-                setter.Invoke(this, new object[] { iniSection.GetStringValue(property.Name, ((char)property.GetValue(this, null)).ToString())[0] });
+                setter.Invoke(this, new object[] { iniSection.GetStringValue(key, ((char)property.GetValue(this, null)).ToString())[0] });
             else if (propertyType.Equals(typeof(int?)))
             {
-                if (int.TryParse(iniSection.GetStringValue(property.Name, ""), CultureInfo.InvariantCulture, out int value))
+                if (int.TryParse(iniSection.GetStringValue(key, ""), CultureInfo.InvariantCulture, out int value))
                     setter.Invoke(this, new object[] { value });
             }
             else if (propertyType.Equals(typeof(double?)))
             {
-                if (double.TryParse(iniSection.GetStringValue(property.Name, ""), CultureInfo.InvariantCulture, out double value))
+                if (double.TryParse(iniSection.GetStringValue(key, ""), CultureInfo.InvariantCulture, out double value))
                     setter.Invoke(this, new object[] { value });
             }
             else if (propertyType.Equals(typeof(float?)))
             {
-                if (float.TryParse(iniSection.GetStringValue(property.Name, ""), CultureInfo.InvariantCulture, out float value))
+                if (float.TryParse(iniSection.GetStringValue(key, ""), CultureInfo.InvariantCulture, out float value))
                     setter.Invoke(this, new object[] { value });
             }
             else if (propertyType.Equals(typeof(bool?)))
             {
-                if (iniSection.KeyExists(property.Name))
+                if (iniSection.KeyExists(key))
                 {
-                    setter.Invoke(this, new object[] { iniSection.GetBooleanValue(property.Name, ((bool?)property.GetValue(this, null)).GetValueOrDefault()) });
+                    setter.Invoke(this, new object[] { iniSection.GetBooleanValue(key, ((bool?)property.GetValue(this, null)).GetValueOrDefault()) });
                 }
             }
             else if (propertyType.Equals(typeof(List<string>)))
-                setter.Invoke(this, new object[] { iniSection.GetListValue(property.Name, ',', (s) => s) });
+            {
+                // Lists are read from several INIs (Rules, EditorRules, the map), so only a defined key can replace the list.
+                // An undefined key still gives an empty list instead of null, as the code using the lists expects.
+                if (iniSection.KeyExists(key))
+                    setter.Invoke(this, new object[] { iniSection.GetListValue(key, ',', (s) => s) });
+                else if (property.GetValue(this, null) == null)
+                    setter.Invoke(this, new object[] { new List<string>() });
+            }
         }
     }
 
@@ -125,6 +159,8 @@ public abstract class INIDefineable
             if (getter == null)
                 continue;
 
+            string key = GetIniKey(property);
+
             var iniAttribute = (INIAttribute)Attribute.GetCustomAttribute(property, typeof(INIAttribute));
             if (iniAttribute != null)
             {
@@ -136,7 +172,7 @@ public abstract class INIDefineable
                     object val = property.GetValue(this, null);
                     if ((val != null && val.Equals(iniAttribute.DefaultValue)) || (val == null && iniAttribute.DefaultValue == null))
                     {
-                        iniSection.RemoveKey(property.Name);
+                        iniSection.RemoveKey(key);
                         continue;
                     }
                 }
@@ -144,7 +180,7 @@ public abstract class INIDefineable
 
             if (propertyType.IsEnum)
             {
-                iniSection.SetStringValue(property.Name, property.GetValue(this).ToString());
+                iniSection.SetStringValue(key, property.GetValue(this).ToString());
                 continue;
             }
 
@@ -154,59 +190,59 @@ public abstract class INIDefineable
                 continue;
 
             if (propertyType.Equals(typeof(int)))
-                iniSection.SetIntValue(property.Name, (int)getter.Invoke(this, null));
+                iniSection.SetIntValue(key, (int)getter.Invoke(this, null));
             else if (propertyType.Equals(typeof(byte)))
-                iniSection.SetIntValue(property.Name, (int)getter.Invoke(this, null));
+                iniSection.SetIntValue(key, (int)getter.Invoke(this, null));
             else if (propertyType.Equals(typeof(double)))
-                iniSection.SetDoubleValue(property.Name, (double)getter.Invoke(this, null));
+                iniSection.SetDoubleValue(key, (double)getter.Invoke(this, null));
             else if (propertyType.Equals(typeof(float)))
-                iniSection.SetFloatValue(property.Name, (float)getter.Invoke(this, null));
+                iniSection.SetFloatValue(key, (float)getter.Invoke(this, null));
             else if (propertyType.Equals(typeof(bool)))
-                iniSection.SetBooleanValue(property.Name, (bool)getter.Invoke(this, null), BooleanStringStyle);
+                iniSection.SetBooleanValue(key, (bool)getter.Invoke(this, null), BooleanStringStyle);
             else if (propertyType.Equals(typeof(string)))
             {
                 string value = (string)getter.Invoke(this, null);
 
                 if (value != null)
-                    iniSection.SetStringValue(property.Name, value);
+                    iniSection.SetStringValue(key, value);
                 else
-                    iniSection.RemoveKey(property.Name);
+                    iniSection.RemoveKey(key);
             }
             else if (propertyType.Equals(typeof(int?)))
             {
                 int? value = (int?)getter.Invoke(this, null);
 
                 if (value != null)
-                    iniSection.SetIntValue(property.Name, value.Value);
+                    iniSection.SetIntValue(key, value.Value);
                 else
-                    iniSection.RemoveKey(property.Name);
+                    iniSection.RemoveKey(key);
             }
             else if (propertyType.Equals(typeof(double?)))
             {
                 double? value = (double?)getter.Invoke(this, null);
 
                 if (value != null)
-                    iniSection.SetDoubleValue(property.Name, value.Value);
+                    iniSection.SetDoubleValue(key, value.Value);
                 else
-                    iniSection.RemoveKey(property.Name);
+                    iniSection.RemoveKey(key);
             }
             else if (propertyType.Equals(typeof(float?)))
             {
                 float? value = (float?)getter.Invoke(this, null);
 
                 if (value != null)
-                    iniSection.SetFloatValue(property.Name, value.Value);
+                    iniSection.SetFloatValue(key, value.Value);
                 else
-                    iniSection.RemoveKey(property.Name);
+                    iniSection.RemoveKey(key);
             }
             else if (propertyType.Equals(typeof(bool?)))
             {
                 bool? value = (bool?)getter.Invoke(this, null);
 
                 if (value != null)
-                    iniSection.SetBooleanValue(property.Name, value.Value, BooleanStringStyle);
+                    iniSection.SetBooleanValue(key, value.Value, BooleanStringStyle);
                 else
-                    iniSection.RemoveKey(property.Name);
+                    iniSection.RemoveKey(key);
             }
         }
     }
@@ -245,6 +281,8 @@ public abstract class INIDefineable
                     continue;
             }
 
+            string key = GetIniKey(property);
+
             var setter = property.GetSetMethod();
 
             if (setter == null)
@@ -252,12 +290,12 @@ public abstract class INIDefineable
 
             if (propertyType.IsEnum)
             {
-                iniSection.RemoveKey(property.Name);
+                iniSection.RemoveKey(key);
                 continue;
             }
 
             if (typesToErase.Contains(propertyType))
-                iniSection.RemoveKey(property.Name);
+                iniSection.RemoveKey(key);
         }
     }
 }
