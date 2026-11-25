@@ -107,14 +107,15 @@ public class TaskforcesWindow : INItializableWindow, IOpenable
         {
             if (tbSearchUnit.SearchText.Length == 0)
                 RevealUnitType();
+            else
+                SelectBestSearchMatch();
         };
         tbSearchUnit.EnterPressed += (s, e) =>
         {
             if (tbSearchUnit.SearchText.Length == 0)
                 return;
 
-            lbUnitType.SelectedIndex = lbUnitType.Items.FindIndex(item => item.Visible);
-            lbUnitType.ViewTop = 0;
+            SelectBestSearchMatch();
         };
 
         lbUnitType.SelectedIndexChanged += LbUnitType_SelectedIndexChanged;
@@ -477,6 +478,18 @@ public class TaskforcesWindow : INItializableWindow, IOpenable
         }
 
         EditTaskForce((TaskForce)selectedItem.Tag);
+    }
+
+    private void SelectBestSearchMatch()
+    {
+        // The text of each item starts with the INI name of the unit
+        int index = lbUnitType.Items.FindIndex(item => item.Visible && item.Text.StartsWith(tbSearchUnit.SearchText, StringComparison.OrdinalIgnoreCase));
+        if (index == -1)
+            index = lbUnitType.Items.FindIndex(item => item.Visible);
+
+        lbUnitType.SelectedIndex = index;
+        lbUnitType.ViewTop = 0;
+        lbUnitType.ScrollToSelectedElement();
     }
 
     private void RevealUnitType()
