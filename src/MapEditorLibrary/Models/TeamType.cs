@@ -38,6 +38,13 @@ public class TeamType : AbstractObject, IIDContainer, IHintable
     [INI(false)]
     public bool IsGlobalTeamType { get; set; }
 
+    /// <summary>
+    /// The keys of the TeamType's INI section that the editor does not handle,
+    /// such as keys added by Ares or Phobos. They are written back as they were read.
+    /// </summary>
+    [INI(false)]
+    public List<KeyValuePair<string, string>> UnknownKeys { get; private set; } = new List<KeyValuePair<string, string>>();
+
     public bool IsFlagEnabled(string flagName) => EnabledTeamTypeFlags.Contains(flagName);
 
     public string GetDisplayName() => IsGlobalTeamType ? Translate("TeamTypes.Global", "(global) ") + Name : Name;
@@ -134,8 +141,28 @@ public class TeamType : AbstractObject, IIDContainer, IHintable
         clone.Name = Helpers.GetNameForClone(Name);
 
         clone.EnabledTeamTypeFlags = new List<string>(EnabledTeamTypeFlags);
+        clone.UnknownKeys = new List<KeyValuePair<string, string>>(UnknownKeys);
 
         return clone;
+    }
+
+    /// <summary>
+    /// Stores the keys of the TeamType's INI section that the editor does not handle,
+    /// so that saving the TeamType does not remove them.
+    /// </summary>
+    /// <param name="iniSection">The INI section the TeamType was read from.</param>
+    /// <param name="teamTypeFlags">The TeamType flags that the editor handles.</param>
+    public void ReadUnknownKeys(IniSection iniSection, List<TeamTypeFlag> teamTypeFlags)
+    {
+        var unknownKeysSection = iniSection.Clone(iniSection.SectionName);
+        ErasePropertiesFromIniSection(unknownKeysSection);
+        unknownKeysSection.RemoveKey("House");
+        unknownKeysSection.RemoveKey("Script");
+        unknownKeysSection.RemoveKey("TaskForce");
+        unknownKeysSection.RemoveKey("Tag");
+        teamTypeFlags.ForEach(flag => unknownKeysSection.RemoveKey(flag.Name));
+
+        UnknownKeys = new List<KeyValuePair<string, string>>(unknownKeysSection.Keys);
     }
 
     public void WriteToIniSection(IniSection iniSection, List<TeamTypeFlag> teamTypeFlags)
@@ -160,7 +187,9 @@ public class TeamType : AbstractObject, IIDContainer, IHintable
         teamTypeFlags.ForEach(flag =>
         {
             iniSection.SetBooleanValue(flag.Name, IsFlagEnabled(flag.Name), BooleanStringStyle.YESNO_LOWERCASE);
-        });            
+        });
+
+        UnknownKeys.ForEach(kvp => iniSection.SetStringValue(kvp.Key, kvp.Value));
     }
 
     public void WriteEditorProperties(IniFile iniFile)
