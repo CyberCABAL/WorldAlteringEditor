@@ -123,8 +123,8 @@ public class Trigger : IIDContainer
             for (int i = 0; i < TriggerCondition.DEF_PARAM_COUNT; i++)
                 conditionDataString.Append(condition.ParamToString(i));
 
-            var triggerEventType = editorConfig.TriggerEventTypes[condition.ConditionIndex];
-            for (int i = 0; i < triggerEventType.AdditionalParams; i++)
+            int additionalParams = TriggerCondition.GetAdditionalParamCount(condition.ConditionIndex, condition.Parameters[0], editorConfig);
+            for (int i = 0; i < additionalParams; i++)
             {
                 conditionDataString.Append(condition.ParamToString(TriggerCondition.DEF_PARAM_COUNT + i));
             }
@@ -190,13 +190,18 @@ public class Trigger : IIDContainer
         int startIndex = 1;
         for (int i = 0; i < eventCount; i++)
         {
+            if (startIndex + 1 >= dataArray.Length)
+                return;
+
             int conditionIndex = Conversions.IntFromString(dataArray[startIndex], -1);
-            if (!editorConfig.TriggerEventTypes.TryGetValue(conditionIndex, out TriggerEventType triggerEventType))
+            if (!editorConfig.TriggerEventTypes.ContainsKey(conditionIndex))
             {
-                throw new INIConfigException("The map contains a trigger event that is not defined in the editor's config. To prevent data loss, the map cannot be loaded. Event index: " + conditionIndex);
+                // Keep the event as it is, reading its parameters the way the game does
+                Logger.Log($"Trigger {ID} ({Name}) uses event {conditionIndex}, which is not defined in the editor's config. " +
+                    "The event is kept unchanged.");
             }
 
-            int additionalParams = triggerEventType.AdditionalParams;
+            int additionalParams = TriggerCondition.GetAdditionalParamCount(conditionIndex, dataArray[startIndex + 1], editorConfig);
 
             var triggerEvent = TriggerCondition.ParseFromArray(dataArray, startIndex, additionalParams);
 

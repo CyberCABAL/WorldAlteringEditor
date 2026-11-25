@@ -42,7 +42,8 @@ namespace WAEScript
         {
             foreach (var action in trigger.Actions)
             {
-                TriggerActionType triggerActionType = map.EditorConfig.TriggerActionTypes[action.ActionIndex];
+                if (!map.EditorConfig.TriggerActionTypes.TryGetValue(action.ActionIndex, out TriggerActionType triggerActionType))
+                    continue;
 
                 for (int i = 0; i < triggerActionType.Parameters.Length; i++)
                 {
@@ -60,7 +61,8 @@ namespace WAEScript
         {
             foreach (var action in trigger.Actions)
             {
-                TriggerActionType triggerActionType = map.EditorConfig.TriggerActionTypes[action.ActionIndex];
+                if (!map.EditorConfig.TriggerActionTypes.TryGetValue(action.ActionIndex, out TriggerActionType triggerActionType))
+                    continue;
 
                 for (int i = 0; i < triggerActionType.Parameters.Length; i++)
                 {
@@ -79,7 +81,8 @@ namespace WAEScript
         {
             foreach (var scriptActionEntry in script.Actions)
             {
-                ScriptAction scriptAction = map.EditorConfig.ScriptActions[scriptActionEntry.Action];
+                if (!map.EditorConfig.ScriptActions.TryGetValue(scriptActionEntry.Action, out ScriptAction scriptAction))
+                    continue;
 
                 if (scriptAction.ParamType == TriggerParamType.LocalVariable)
                 {

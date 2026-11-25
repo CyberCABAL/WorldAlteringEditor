@@ -67,6 +67,23 @@ public class TriggerCondition : ICloneable
         return clone;
     }
 
+    /// <summary>
+    /// Returns how many parameters an event has in the map file beyond the default ones.
+    /// For an event that is not defined in the editor's config, this follows the game's
+    /// own rule: one more parameter follows when the first parameter is 2.
+    /// </summary>
+    /// <param name="conditionIndex">The index of the event.</param>
+    /// <param name="firstParam">The value of the event's first parameter.</param>
+    /// <param name="editorConfig">The editor config that defines the known events.</param>
+    public static int GetAdditionalParamCount(int conditionIndex, string firstParam, EditorConfig editorConfig)
+    {
+        if (editorConfig.TriggerEventTypes.TryGetValue(conditionIndex, out TriggerEventType triggerEventType))
+            return triggerEventType.AdditionalParams;
+
+        const int ExtraParamFlag = 2;
+        return Conversions.IntFromString(firstParam, 0) == ExtraParamFlag ? 1 : 0;
+    }
+
     public static TriggerCondition ParseFromArray(string[] array, int startIndex, int additionalParams)
     {
         if (startIndex + DEF_PARAM_COUNT >= array.Length)
