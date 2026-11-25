@@ -486,18 +486,32 @@ public class TaskforcesWindow : INItializableWindow
 
     private void FindNextMatchingUnit()
     {
-        for (int i = lbUnitType.SelectedIndex + 1; i < lbUnitType.Items.Count; i++)
-        {
-            var gameObjectType = (TechnoType)lbUnitType.Items[i].Tag;
+        string searchText = tbSearchUnit.Text;
+        var matches = new List<int>();
+        var otherMatches = new List<int>();
 
-            if (gameObjectType.ININame.ToUpperInvariant().Contains(tbSearchUnit.Text.ToUpperInvariant()) ||
-                gameObjectType.GetEditorDisplayName().ToUpperInvariant().Contains(tbSearchUnit.Text.ToUpperInvariant()))
-            {
-                lbUnitType.SelectedIndex = i;
-                lbUnitType.ViewTop = lbUnitType.SelectedIndex * lbUnitType.LineHeight;
-                break;
-            }
+        for (int i = 0; i < lbUnitType.Items.Count; i++)
+        {
+            var technoType = (TechnoType)lbUnitType.Items[i].Tag;
+
+            if (technoType.ININame.StartsWith(searchText, StringComparison.OrdinalIgnoreCase))
+                matches.Add(i);
+            else if (technoType.ININame.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                technoType.GetEditorDisplayName().Contains(searchText, StringComparison.OrdinalIgnoreCase))
+                otherMatches.Add(i);
         }
+
+        matches.AddRange(otherMatches);
+        if (matches.Count == 0)
+            return;
+
+        // IndexOf returns -1 when nothing or a non-matching unit is selected, so this starts from the first match
+        int nextMatch = matches.IndexOf(lbUnitType.SelectedIndex) + 1;
+        if (nextMatch >= matches.Count)
+            nextMatch = 0;
+
+        lbUnitType.SelectedIndex = matches[nextMatch];
+        lbUnitType.ViewTop = lbUnitType.SelectedIndex * lbUnitType.LineHeight;
     }
 
     private void ListUnits()
