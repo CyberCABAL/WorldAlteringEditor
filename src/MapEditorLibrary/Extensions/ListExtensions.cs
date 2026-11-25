@@ -149,6 +149,8 @@ public static class ListExtensions
                     teamType.EnableFlag(ttflag.Name);
             });
 
+            teamType.ReadUnknownKeys(teamTypeSection, teamTypeFlags);
+
             var editorSectionName = iniFile.GetSection("EditorTeamTypeInfo");
             if (editorSectionName != null)
             {
