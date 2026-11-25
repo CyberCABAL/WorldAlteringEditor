@@ -394,7 +394,7 @@ public class TriggersWindow : INItializableWindow
         }
         else if (Cursor.ScrollWheelValue > 0)
         {
-            if (map.EditorConfig.TriggerActionTypes.ContainsKey(existingCondition.ConditionIndex - 1))
+            if (map.EditorConfig.TriggerEventTypes.ContainsKey(existingCondition.ConditionIndex - 1))
             {
                 existingCondition.ConditionIndex = existingCondition.ConditionIndex - 1;
                 SetTriggerEventHardcodedParameters(existingCondition);
@@ -1010,7 +1010,8 @@ public class TriggersWindow : INItializableWindow
         {
             TriggerCondition condition = editedTrigger.Conditions[i];
 
-            if (map.EditorConfig.TriggerEventTypes[condition.ConditionIndex].Parameters[1].TriggerParamType == TriggerParamType.GlobalVariable)
+            if (map.EditorConfig.TriggerEventTypes.TryGetValue(condition.ConditionIndex, out TriggerEventType triggerEventType) &&
+                triggerEventType.Parameters[1].TriggerParamType == TriggerParamType.GlobalVariable)
             {
                 int paramValue = Conversions.IntFromString(condition.Parameters[1], 0);
                 if (!map.Rules.GlobalVariables.Exists(gv => gv.Index == paramValue))
@@ -1040,7 +1041,8 @@ public class TriggersWindow : INItializableWindow
             {
                 TriggerAction action = editedTrigger.Actions[i];
 
-                TriggerActionType triggerActionType = map.EditorConfig.TriggerActionTypes[action.ActionIndex];
+                if (!map.EditorConfig.TriggerActionTypes.TryGetValue(action.ActionIndex, out TriggerActionType triggerActionType))
+                    continue;
 
                 for (int j = 0; j < triggerActionType.Parameters.Length; j++)
                 {
@@ -2662,7 +2664,7 @@ public class TriggersWindow : INItializableWindow
 
         if (triggerEventType == null)
         {
-            lbEvents.AddItem(new XNAListBoxItem() { Text = condition.ConditionIndex + Translate(this, "UnknownEventName",  "Unknown"), Tag = condition });
+            lbEvents.AddItem(new XNAListBoxItem() { Text = condition.ConditionIndex + " " + Translate(this, "UnknownEventName",  "Unknown"), Tag = condition });
             return;
         }
 

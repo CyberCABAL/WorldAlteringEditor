@@ -402,9 +402,9 @@ public class ScriptsWindow : INItializableWindow
         // Smart script action cloning
         if (UserSettings.Instance.SmartScriptActionCloning || Keyboard.IsShiftHeldDown() || Keyboard.IsAltHeldDown())
         {
-            var scriptActionType = map.EditorConfig.ScriptActions[clonedEntry.Action];
+            var scriptActionType = map.EditorConfig.ScriptActions.GetValueOrDefault(clonedEntry.Action);
 
-            if (scriptActionType.ParamType == TriggerParamType.Waypoint)
+            if (scriptActionType != null && scriptActionType.ParamType == TriggerParamType.Waypoint)
             {
                 int indexOffset = Keyboard.IsAltHeldDown() ? -1 : 1;
 
@@ -836,7 +836,7 @@ public class ScriptsWindow : INItializableWindow
 
         string text = null;
 
-        if (action.UseWindowSelection && action.PresetOptions.Count > 0)
+        if (action != null && action.UseWindowSelection && action.PresetOptions.Count > 0)
         {
             btnEditorPresetValues.Disable();
             btnEditorPresetValuesWindow.Enable();

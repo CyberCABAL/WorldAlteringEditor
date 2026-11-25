@@ -577,7 +577,8 @@ public static class MapIssueChecker
                 TriggerCondition condition = trigger.Conditions[i];
 
                 if (condition.ConditionIndex == GlobalSetConditionIndex &&
-                    map.EditorConfig.TriggerEventTypes[condition.ConditionIndex].Parameters[1].TriggerParamType == TriggerParamType.GlobalVariable)
+                    map.EditorConfig.TriggerEventTypes.TryGetValue(condition.ConditionIndex, out var triggerEventType) &&
+                    triggerEventType.Parameters[1].TriggerParamType == TriggerParamType.GlobalVariable)
                 {
                     int paramValue = Conversions.IntFromString(condition.Parameters[1], 0);
 
