@@ -90,8 +90,22 @@ public class MainMenu : EditorWindow
     private MapSetup mapSetup;
     private DarkeningPanel loadingDarkeningPanel;
 
-    private int loadingStage;
-    private bool nextLoadingStage = false;
+    /// <summary>
+    /// Stages of loading a map, advanced in Update.
+    /// The map is only loaded once the loading message has been drawn, so it is on screen while the editor is busy.
+    /// Each stage runs only once: with power saving the editor does not draw on every frame,
+    /// and after a slow frame MonoGame runs several Updates before the next Draw.
+    /// </summary>
+    private enum LoadingStage
+    {
+        None,
+        ShowLoadingMessage,
+        LoadMap,
+        LoadTheater
+    }
+
+    private LoadingStage loadingStage;
+    private bool loadingMessageDrawn;
 
     public override void Initialize()
     {
@@ -279,7 +293,7 @@ public class MainMenu : EditorWindow
             if (CheckGameDirectory())
             {
                 tbMapPath.Text = Program.args[0];
-                loadingStage++;
+                loadingStage = LoadingStage.ShowLoadingMessage;
             }
         }
     }
@@ -539,28 +553,31 @@ public class MainMenu : EditorWindow
         if (!settingsPanel.Validate())
             return;
 
-        loadingStage = 1;
+        loadingStage = LoadingStage.ShowLoadingMessage;
     }
 
     public override void Update(GameTime gameTime)
     {
-        if (loadingStage == 1)
+        switch (loadingStage)
         {
-            ShowLoadingDarkeningPanel();
-        }
-        else if (loadingStage == 3)
-        {
-            LoadMap(tbMapPath.Text);
-        }
-        else if (loadingStage == 5)
-        {
-            LoadTheater();
-        }
-
-        if (loadingStage > 0 && nextLoadingStage)
-        {
-            loadingStage++;
-            nextLoadingStage = false;
+            case LoadingStage.ShowLoadingMessage:
+                ShowLoadingDarkeningPanel();
+                loadingMessageDrawn = false;
+                loadingStage = LoadingStage.LoadMap;
+                WindowManager.RequestRedraw();
+                break;
+            case LoadingStage.LoadMap:
+                if (loadingMessageDrawn)
+                {
+                    // Set before loading, LoadMap resets it if loading fails
+                    loadingStage = LoadingStage.LoadTheater;
+                    LoadMap(tbMapPath.Text);
+                }
+                break;
+            case LoadingStage.LoadTheater:
+                loadingStage = LoadingStage.None;
+                LoadTheater();
+                break;
         }
 
         base.Update(gameTime);
@@ -570,10 +587,8 @@ public class MainMenu : EditorWindow
     {
         base.Draw(gameTime);
 
-        if (loadingStage > 0)
-        {
-            nextLoadingStage = true;
-        }
+        if (loadingStage != LoadingStage.None && loadingDarkeningPanel != null)
+            loadingMessageDrawn = true;
     }
 
     private void ShowLoadingDarkeningPanel()
@@ -600,8 +615,8 @@ public class MainMenu : EditorWindow
             return;
         }
 
-        loadingStage = 0;
-        EditorMessageBox.Show(WindowManager, 
+        loadingStage = LoadingStage.None;
+        EditorMessageBox.Show(WindowManager,
             Translate(this, "MapLoadError.Title", "Error Loading File"),
             error,
             MessageBoxButtons.OK);
