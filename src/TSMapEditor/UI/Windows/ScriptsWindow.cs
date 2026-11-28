@@ -186,6 +186,7 @@ public class ScriptsWindow : INItializableWindow
         this.referenceListWindow = referenceListWindow;
         this.editorState = editorState ?? throw new ArgumentNullException(nameof(editorState));
         this.notificationManager = notificationManager ?? throw new ArgumentNullException(nameof(notificationManager));
+        this.cursorActionTarget = cursorActionTarget;
         selectCellCursorAction = new SelectCellCursorAction(cursorActionTarget);
     }
 
@@ -193,6 +194,7 @@ public class ScriptsWindow : INItializableWindow
     private readonly ReferenceListWindow referenceListWindow;
     private readonly EditorState editorState;
     private readonly INotificationManager notificationManager;
+    private readonly ICursorActionTarget cursorActionTarget;
     private SelectCellCursorAction selectCellCursorAction;
 
     private EditorListBox lbScriptTypes;
@@ -204,6 +206,7 @@ public class ScriptsWindow : INItializableWindow
     private EditorNumberTextBox tbParameterValue;
     private MenuButton btnEditorPresetValues;
     private EditorButton btnEditorPresetValuesWindow;
+    private EditorButton btnGoToTarget;
     private XNALabel lblActionDescriptionValue;
     private XNADropDown ddScriptColor;
 
@@ -247,6 +250,7 @@ public class ScriptsWindow : INItializableWindow
         tbParameterValue = FindChild<EditorNumberTextBox>(nameof(tbParameterValue));
         btnEditorPresetValues = FindChild<MenuButton>(nameof(btnEditorPresetValues));
         btnEditorPresetValuesWindow = FindChild<EditorButton>(nameof(btnEditorPresetValuesWindow));
+        btnGoToTarget = FindChild<EditorButton>(nameof(btnGoToTarget));
         lblActionDescriptionValue = FindChild<XNALabel>(nameof(lblActionDescriptionValue));
         ddScriptColor = FindChild<XNADropDown>(nameof(ddScriptColor));
 
@@ -263,6 +267,9 @@ public class ScriptsWindow : INItializableWindow
 
         btnEditorPresetValuesWindow.LeftClick += BtnEditorPresetValuesWindow_LeftClick;
         btnEditorPresetValuesWindow.Disable();
+
+        btnGoToTarget.LeftClick += BtnGoToTarget_LeftClick;
+        btnGoToTarget.AllowClick = false;
 
         tbName.TextChanged += TbName_TextChanged;
         tbParameterValue.TextChanged += TbParameterValue_TextChanged;
@@ -488,6 +495,47 @@ public class ScriptsWindow : INItializableWindow
 
         var item = selectScriptActionPresetOptionWindow.GetMatchingItem(tbParameterValue.Text);
         selectScriptActionPresetOptionWindow.Open(item);
+    }
+
+    private static bool IsGoToTargetSupported(ScriptAction action) =>
+        action != null && (action.ParamType == TriggerParamType.Waypoint || action.ParamType == TriggerParamType.Cell);
+
+    private void BtnGoToTarget_LeftClick(object sender, EventArgs e)
+    {
+        if (editedScript == null || lbActions.SelectedItem == null)
+            return;
+
+        ScriptActionEntry entry = editedScript.Actions[lbActions.SelectedIndex];
+        ScriptAction action = map.EditorConfig.ScriptActions.GetValueOrDefault(entry.Action);
+
+        if (action == null)
+            return;
+
+        if (action.ParamType == TriggerParamType.Waypoint)
+        {
+            Waypoint waypoint = map.Waypoints.Find(wp => wp.Identifier == entry.Argument);
+            if (waypoint == null)
+            {
+                notificationManager.AddNotification(string.Format(Translate(this, "WaypointNotFound",
+                    "Waypoint {0} does not exist on the map."), entry.Argument));
+                return;
+            }
+
+            cursorActionTarget.Camera.CenterOnCell(waypoint.Position);
+        }
+        else if (action.ParamType == TriggerParamType.Cell)
+        {
+            // Cell arguments are written as Y * 1000 + X
+            var cellCoords = new Point2D(entry.Argument % 1000, entry.Argument / 1000);
+            if (map.GetTile(cellCoords) == null)
+            {
+                notificationManager.AddNotification(string.Format(Translate(this, "CellNotFound",
+                    "Cell {0} is not on the map."), entry.Argument));
+                return;
+            }
+
+            cursorActionTarget.Camera.CenterOnCell(cellCoords);
+        }
     }
 
     private void ShowScriptReferences()
@@ -817,6 +865,7 @@ public class ScriptsWindow : INItializableWindow
             tbParameterValue.Text = string.Empty;
             lblParameterDescription.Text = Translate(this, "ParameterDescriptionText", "Parameter:");
             lblActionDescriptionValue.Text = string.Empty;
+            btnGoToTarget.AllowClick = false;
             return;
         }
 
@@ -824,6 +873,7 @@ public class ScriptsWindow : INItializableWindow
         ScriptAction action = map.EditorConfig.ScriptActions.GetValueOrDefault(entry.Action);
 
         selTypeOfAction.Text = GetActionNameFromIndex(entry.Action);
+        btnGoToTarget.AllowClick = IsGoToTargetSupported(action);
 
         tbParameterValue.TextChanged -= TbParameterValue_TextChanged;
         SetParameterEntryText(entry, action);
@@ -1095,6 +1145,7 @@ public class ScriptsWindow : INItializableWindow
             lblActionDescriptionValue.Text = string.Empty;
             lblParameterDescription.Text = Translate(this, "ParameterDescriptionText", "Parameter:");
             ddScriptColor.SelectedIndex = -1;
+            btnGoToTarget.AllowClick = false;
 
             return;
         }
