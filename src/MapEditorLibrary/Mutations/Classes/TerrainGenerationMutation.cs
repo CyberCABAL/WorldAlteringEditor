@@ -545,15 +545,15 @@ public class TerrainGenerationMutation : Mutation
                     continue;
                 }
 
-                if (cell.TerrainObject != null)
-                {
-                    if (cell.TerrainObject.TerrainType.SpawnsTiberium && overlayGroup.OverlayType.Tiberium)
-                        continue;
+                if (cell.TerrainObject != null && cell.TerrainObject.TerrainType.SpawnsTiberium && overlayGroup.OverlayType.Tiberium)
+                    continue;
 
+                // A cell covered by any part of a placed terrain object counts as occupied,
+                // not just the terrain object's origin cell
+                if (cell.TerrainObject != null || occupiedCells.Contains(cellCoords))
                     chance = overlayGroup.OverlapChance;
-                }
 
-                if (cell.Overlay != null && cell.Overlay.OverlayType != null)
+                if (HasOverlay(cell) || HasBuilding(cell))
                     continue;
 
                 if (random.NextDouble() < chance)
@@ -718,6 +718,10 @@ public class TerrainGenerationMutation : Mutation
         if (cell.TerrainObject != null)
             return false;
 
+        // Don't place terrain objects on top of existing overlay or building foundations
+        if (HasOverlay(cell) || HasBuilding(cell))
+            return false;
+
         ITileImage tile = MutationTarget.Map.TheaterInstance.GetTile(cell.TileIndex);
         ISubTileImage subTile = tile.GetSubTile(cell.SubTileIndex);
         if (Helpers.IsLandTypeImpassable(subTile.TmpImage.TerrainType, true))
@@ -738,7 +742,7 @@ public class TerrainGenerationMutation : Mutation
             if (subTile.TmpImage.TerrainType != 0x0)
                 return false;
 
-            if (otherCell.TerrainObject != null)
+            if (otherCell.TerrainObject != null || HasOverlay(otherCell) || HasBuilding(otherCell))
                 return false;
 
             if (treeGroup.ImpassableCells != null && occupiedCells.Contains(otherCellCoords))
@@ -747,6 +751,11 @@ public class TerrainGenerationMutation : Mutation
 
         return true;
     }
+
+    private static bool HasOverlay(MapTile cell) => cell.Overlay != null && cell.Overlay.OverlayType != null;
+
+    // Every cell of a building's foundation lists the building in Structures
+    private static bool HasBuilding(MapTile cell) => cell.Structures.Count > 0;
 
     private void PlaceTreeGroupOnCell(Point2D cellCoords, TerrainType treeGroup)
     {
