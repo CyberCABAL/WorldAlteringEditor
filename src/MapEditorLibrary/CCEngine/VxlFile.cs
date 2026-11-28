@@ -96,7 +96,9 @@ public class VxlFile : VirtualFile
 
     };
 
-    public class Voxel
+    // A struct rather than a class: models hold tens of thousands of voxels,
+    // and one heap object per voxel makes loading them GC-heavy.
+    public struct Voxel
     {
         public byte X;
         public byte Y;
@@ -267,7 +269,7 @@ public class VxlFile : VirtualFile
             }
         }
 
-        public Voxel GetVoxel(uint x, uint y, uint z)
+        public Voxel? GetVoxel(uint x, uint y, uint z)
         {
             if (x < Spans.GetLength(0) && y < Spans.GetLength(1) && z < Spans[x, y].Voxels.Count)
                 return Spans[x, y].Voxels[(int)z];

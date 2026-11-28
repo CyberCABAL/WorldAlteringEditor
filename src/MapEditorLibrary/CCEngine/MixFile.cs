@@ -1,4 +1,5 @@
-﻿using System.Buffers.Binary;
+﻿using Microsoft.Win32.SafeHandles;
+using System.Buffers.Binary;
 using System.Text;
 
 namespace MapEditorLibrary.CCEngine;
@@ -45,8 +46,11 @@ class MixFile
     /// </summary>
     private int mixStartOffset = 0;
 
-
-    private readonly object locker = new object();
+    /// <summary>
+    /// While not null, the MIX file is kept open so that reading many files from it
+    /// does not open and close it for every file. Only used for MIX files that are not inside another MIX file.
+    /// </summary>
+    private SafeFileHandle keptOpenHandle;
 
     /// <summary>
     /// Reads MIX file information from a MIX file in the given file system path.
@@ -186,29 +190,68 @@ class MixFile
 
     /// <summary>
     /// Gets data for a single file from the MIX file.
+    /// Can be called from several threads at once.
     /// </summary>
     /// <param name="offset">The start offset from the MIX body.</param>
     /// <param name="count">The number of bytes to read.</param>
     /// <returns>A byte array.</returns>
     public byte[] GetSingleFileData(int offset, int count)
     {
-        var lockObject = GetLockObject();
+        byte[] buffer = new byte[count];
+        long fileOffset = (long)mixStartOffset + bodyOffset + offset;
+        MixFile rootMix = GetRootMix();
 
-        lock (lockObject)
+        // Reading at an offset doesn't use a shared file position, so this needs no locking
+        SafeFileHandle handle = rootMix.keptOpenHandle;
+        if (handle != null)
         {
-            OpenFile();
-            byte[] buffer = GetFileData(offset, count);
-            CloseFile();
+            ReadExactlyAt(handle, buffer, fileOffset);
             return buffer;
         }
+
+        if (rootMix.FilePath == null)
+            throw new MixParseException("No MIX file path defined!");
+
+        using (var temporaryHandle = File.OpenHandle(rootMix.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            ReadExactlyAt(temporaryHandle, buffer, fileOffset);
+
+        return buffer;
     }
 
-    private object GetLockObject()
+    /// <summary>
+    /// Keeps the MIX file open for <see cref="GetSingleFileData"/> until <see cref="StopKeepingOpen"/> is called.
+    /// Meant for loading a map, when thousands of files are read. While the file is kept open,
+    /// other programs can't write to it, so call <see cref="StopKeepingOpen"/> once loading is done.
+    /// </summary>
+    public void KeepOpen()
     {
-        if (masterMix != null)
-            return masterMix.GetLockObject();
+        // MIX files inside another MIX file read from the outermost MIX file
+        if (masterMix != null || FilePath == null)
+            return;
 
-        return locker;
+        keptOpenHandle ??= File.OpenHandle(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read, FileOptions.RandomAccess);
+    }
+
+    public void StopKeepingOpen()
+    {
+        keptOpenHandle?.Dispose();
+        keptOpenHandle = null;
+    }
+
+    private MixFile GetRootMix() => masterMix == null ? this : masterMix.GetRootMix();
+
+    private static void ReadExactlyAt(SafeFileHandle handle, byte[] buffer, long fileOffset)
+    {
+        int totalRead = 0;
+
+        while (totalRead < buffer.Length)
+        {
+            int read = RandomAccess.Read(handle, buffer.AsSpan(totalRead), fileOffset + totalRead);
+            if (read == 0)
+                throw new EndOfStreamException();
+
+            totalRead += read;
+        }
     }
 
     /// <summary>

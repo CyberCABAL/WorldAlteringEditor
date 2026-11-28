@@ -1,5 +1,6 @@
 using MapEditorLibrary.Misc;
 using Rampastring.Tools;
+using System.Collections.Concurrent;
 
 namespace MapEditorLibrary.CCEngine;
 
@@ -25,6 +26,89 @@ public class CCFileManager
     /// List of all CSF files that have been registered with the file manager.
     /// </summary>
     public List<CsfFile> CsfFiles { get; } = new();
+
+    /// <summary>
+    /// While not null, holds the names of the files in each search directory,
+    /// listed once on first use. Loose-file lookups are answered from these lists
+    /// instead of checking the disk for every file.
+    /// A null list for a directory means it could not be listed; its files are then checked on the disk.
+    /// </summary>
+    private ConcurrentDictionary<string, HashSet<string>> directoryListings;
+
+    /// <summary>
+    /// Whether MIX files are kept open for reading, see <see cref="BeginMapLoading"/>.
+    /// </summary>
+    private bool keepMixFilesOpen;
+
+    /// <summary>
+    /// Prepares for loading a map, when thousands of files are looked up and read:
+    /// loose-file lookups use a listing of each search directory, taken once, instead of checking
+    /// the disk for every file, and MIX files are kept open instead of being opened for every file read from them.
+    /// Call <see cref="EndMapLoading"/> once loading is done. Until then, files added to the search directories
+    /// after a directory has been listed are not seen, and other programs can't write to the MIX files.
+    /// </summary>
+    public void BeginMapLoading()
+    {
+        directoryListings = new ConcurrentDictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        keepMixFilesOpen = true;
+
+        foreach (MixFile mixFile in mixFiles)
+            mixFile.KeepOpen();
+    }
+
+    /// <summary>
+    /// Ends what <see cref="BeginMapLoading"/> started: later lookups check the disk again,
+    /// and MIX files are only opened while a file is read from them.
+    /// </summary>
+    public void EndMapLoading()
+    {
+        directoryListings = null;
+        keepMixFilesOpen = false;
+
+        foreach (MixFile mixFile in mixFiles)
+            mixFile.StopKeepingOpen();
+    }
+
+    private bool LooseFileExists(string directory, string fileName)
+    {
+        // Copy the reference: map loading looks up files from several threads
+        var listings = directoryListings;
+
+        if (listings == null ||
+            fileName.Contains('/') || fileName.Contains('\\') ||
+            Path.IsPathRooted(fileName))
+        {
+            return File.Exists(Path.Combine(directory, fileName));
+        }
+
+        HashSet<string> fileNames = listings.GetOrAdd(directory, ListDirectory);
+
+        if (fileNames == null)
+            return File.Exists(Path.Combine(directory, fileName));
+
+        return fileNames.Contains(fileName);
+    }
+
+    private static HashSet<string> ListDirectory(string directory)
+    {
+        var fileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        try
+        {
+            if (!Directory.Exists(directory))
+                return fileNames;
+
+            foreach (string filePath in Directory.EnumerateFiles(directory))
+                fileNames.Add(Path.GetFileName(filePath));
+
+            return fileNames;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Logger.Log("Failed to list the files of " + directory + ", checking its files one by one. Returned error: " + ex.Message);
+            return null;
+        }
+    }
 
     public void ReadConfig()
     {
@@ -116,7 +200,7 @@ public class CCFileManager
 
         foreach (string dir in searchDirectories)
         {
-            if (File.Exists(Path.Combine(dir, name)))
+            if (LooseFileExists(dir, name))
             {
                 searchDir = dir;
                 break;
@@ -142,6 +226,9 @@ public class CCFileManager
     private void AddMix(MixFile mixFile)
     {
         mixFiles.Add(mixFile);
+
+        if (keepMixFilesOpen)
+            mixFile.KeepOpen();
 
         if (LogFileLoading)
             Logger.Log("Registering " + mixFile.GetEntries().Count + " file entries from " + Path.GetFileName(mixFile.FilePath));
@@ -233,10 +320,8 @@ public class CCFileManager
     {
         foreach (string searchDirectory in searchDirectories)
         {
-            string fullPath = Path.Combine(searchDirectory, fileName);
-
-            if (File.Exists(fullPath))
-                return fullPath;
+            if (LooseFileExists(searchDirectory, fileName))
+                return Path.Combine(searchDirectory, fileName);
         }
 
         return null;
@@ -249,9 +334,9 @@ public class CCFileManager
 
         foreach (string searchDirectory in searchDirectories)
         {
-            string looseFilePath = Path.Combine(searchDirectory, name);
-            if (File.Exists(looseFilePath))
+            if (LooseFileExists(searchDirectory, name))
             {
+                string looseFilePath = Path.Combine(searchDirectory, name);
                 if (LogFileLoading)
                     Logger.Log("    File found from " + searchDirectory);
 

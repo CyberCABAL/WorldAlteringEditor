@@ -50,6 +50,10 @@ public class MapSetup
             GameDirectory = gameDirectory,
             LogFileLoading = UserSettings.Instance.LogFileLoading
         };
+
+        // Loading a map looks up and reads thousands of files, so list the search directories once
+        // and keep the MIX files open instead of going to the disk for each file. Ended once the theater has been loaded.
+        FileManager.BeginMapLoading();
         FileManager.ReadConfig();
 
         var gameConfigIniFiles = new GameConfigINIFiles(gameDirectory, FileManager);
@@ -87,6 +91,7 @@ public class MapSetup
             catch (IniParseException ex)
             {
                 tutorialLines.ShutdownFSW();
+                FileManager.EndMapLoading();
                 return string.Format(Translate("MapSetup.InitializeMap.IniParseException", 
                     "The selected file does not appear to be a proper map file (INI file). Maybe it's corrupted?" +
                     Environment.NewLine + Environment.NewLine +
@@ -95,6 +100,7 @@ public class MapSetup
             catch (MapLoadException ex)
             {
                 tutorialLines.ShutdownFSW();
+                FileManager.EndMapLoading();
                 return string.Format(Translate("MapSetup.InitializeMap.MapLoadException",
                     "Failed to load the selected map file." +
                     Environment.NewLine + Environment.NewLine +
@@ -155,6 +161,10 @@ public class MapSetup
         mapLoadErrors.Clear();
         mapLoadErrors.AddRange(MapLoader.MapLoadErrors);
 
+        // Loading is done; later lookups (INI reloads, scripts) should see the files on the disk as they are then,
+        // and other programs should be able to write to the MIX files again
+        FileManager.EndMapLoading();
+
         EditorGraphics editorGraphics = new EditorGraphics();
 
         LoadedMap.EditorConfig.PostTheaterInit(LoadedMap.Rules);
@@ -203,6 +213,8 @@ public class MapSetup
         MapLoader.PostCheckMap(LoadedMap, theaterTileData);
         mapLoadErrors.Clear();
         mapLoadErrors.AddRange(MapLoader.MapLoadErrors);
+
+        FileManager.EndMapLoading();
 
         LoadedMap.EditorConfig.PostTheaterInit(LoadedMap.Rules);
     }
