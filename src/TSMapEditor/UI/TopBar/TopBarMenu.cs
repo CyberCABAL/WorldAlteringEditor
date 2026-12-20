@@ -463,7 +463,7 @@ class TopBarMenu : EditorPanel
     private void SmoothenIce()
     {
         new SmoothenIceScript().Perform(map);
-        mapUI.InvalidateMap();
+        mapUI.InvalidateMapForMinimap();
     }
 
     private void ToggleExtraGraphicsIn2DMode()

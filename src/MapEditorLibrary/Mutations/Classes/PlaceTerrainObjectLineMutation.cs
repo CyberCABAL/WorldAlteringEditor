@@ -36,12 +36,12 @@ public class PlaceTerrainObjectLineMutation : Mutation
     public override void Perform()
     {
         placement.Paint(Map, brushSize.GetCellsAlongLine(sourceCoords, direction, length), () => terrainType);
-        MutationTarget.InvalidateMap();
+        AddRefreshPoints(placement.Cells);
     }
 
     public override void Undo()
     {
+        AddRefreshPoints(placement.Cells);
         placement.Undo(Map);
-        MutationTarget.InvalidateMap();
     }
 }

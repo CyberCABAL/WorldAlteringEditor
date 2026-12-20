@@ -12,6 +12,8 @@ public sealed class TerrainObjectPlacement
 
     public int Count => undoList.Count;
 
+    public IEnumerable<Point2D> Cells => undoList.Select(entry => entry.Cell);
+
     public void Paint(Map map, IEnumerable<Point2D> cells, Func<TerrainType> nextType)
     {
         foreach (Point2D coords in cells)

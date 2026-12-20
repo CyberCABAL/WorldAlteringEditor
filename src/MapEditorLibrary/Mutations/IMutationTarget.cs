@@ -12,8 +12,19 @@ public interface IMutationTarget
 {
     Map Map { get; }
     ITheater TheaterGraphicsData { get; }
+
+    /// <summary>
+    /// Schedules the map to be re-rendered after the given cell has changed.
+    /// </summary>
     void AddRefreshPoint(Point2D point, int size = 10);
+
+    /// <summary>
+    /// Schedules the map to be re-rendered after a change anywhere on the map.
+    /// Because the changed cells are not known, this also refreshes the whole minimap,
+    /// so prefer <see cref="AddRefreshPoint"/> when the changed cells are known.
+    /// </summary>
     void InvalidateMap();
+
     House ObjectOwner { get; }
     BrushSize BrushSize { get; }
     Randomizer Randomizer { get; }

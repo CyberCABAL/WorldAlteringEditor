@@ -91,7 +91,7 @@ public partial class FillTerrainAreaMutation : Mutation
         }
 
         undoData = originalData.ToArray();
-        MutationTarget.InvalidateMap();
+        AddRefreshPoints(undoData.Select(data => data.CellCoords));
     }
 
     public override void Undo()
@@ -102,6 +102,6 @@ public partial class FillTerrainAreaMutation : Mutation
             cell.ChangeTileIndex(originalTerrainData.TileIndex, originalTerrainData.SubTileIndex);
         }
 
-        MutationTarget.InvalidateMap();
+        AddRefreshPoints(undoData.Select(data => data.CellCoords));
     }
 }

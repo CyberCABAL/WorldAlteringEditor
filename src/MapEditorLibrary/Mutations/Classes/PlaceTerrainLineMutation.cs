@@ -152,7 +152,7 @@ public class PlaceTerrainLineMutation : Mutation
             }
         }
 
-        MutationTarget.InvalidateMap();
+        AddRefreshPoints(undoDataCellCoords);
     }
 
     private void PlaceTile(Point2D coords)
@@ -207,6 +207,6 @@ public class PlaceTerrainLineMutation : Mutation
             }
         }
 
-        MutationTarget.InvalidateMap();
+        AddRefreshPoints(undoDataCellCoords);
     }
 }

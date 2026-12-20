@@ -49,7 +49,7 @@ public class PlaceMirroredTerrainMutation : Mutation
         if (autoLAT)
             ApplyAutoLATForCells(tile.TileSetId, cells, RecordOriginal);
 
-        MutationTarget.InvalidateMap();
+        AddRefreshPoints(original.Keys);
     }
 
     private void RecordOriginal(Point2D coords)
@@ -68,6 +68,6 @@ public class PlaceMirroredTerrainMutation : Mutation
             RefreshCellLighting(cell);
         }
 
-        MutationTarget.InvalidateMap();
+        AddRefreshPoints(original.Keys);
     }
 }

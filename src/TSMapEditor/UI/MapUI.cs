@@ -159,13 +159,26 @@ public class MapUI : XNAControl, ICursorActionTarget, IMutationTarget, IMapScree
     private MapView mapView;
 
 
-    public void AddRefreshPoint(Point2D point, int size = 1) => mapView.InvalidateMap();
+    public void AddRefreshPoint(Point2D point, int size = 1) => mapView.AddRefreshPoint(point, size);
 
     /// <summary>
     /// Schedules the visible portion of the map to be re-rendered
     /// on the next frame.
     /// </summary>
     public void InvalidateMap() => mapView.InvalidateMap();
+
+    /// <summary>
+    /// Called by mutations that do not report which cells they changed.
+    /// The changes can be outside of the visible portion of the map, so the entire map is
+    /// re-rendered for the minimap, unless the mutation is a cursor preview made while the map is drawn.
+    /// </summary>
+    void IMutationTarget.InvalidateMap()
+    {
+        if (mapView.IsDrawing)
+            mapView.InvalidateMap();
+        else
+            mapView.InvalidateMapForMinimap();
+    }
 
     /// <summary>
     /// Schedules the entire map to be re-rendered on the next frame, regardless
@@ -212,7 +225,7 @@ public class MapUI : XNAControl, ICursorActionTarget, IMutationTarget, IMapScree
         windowController.MinimapWindow.MegamapClicked += MinimapWindow_MegamapClicked;
         windowController.MinimapWindow.EnabledChanged += (s, e) => { if (((MegamapWindow)s).Enabled) InvalidateMapForMinimap(); };
         windowController.Initialized -= PostWindowControllerInit;
-        windowController.RunScriptWindow.ScriptRun += (s, e) => InvalidateMap();
+        windowController.RunScriptWindow.ScriptRun += (s, e) => InvalidateMapForMinimap();
         windowController.StructureOptionsWindow.EnabledChanged += (s, e) => { if (!((StructureOptionsWindow)s).Enabled) InvalidateMap(); };
         windowController.MegamapGenerationOptionsWindow.OnGeneratePreview += MegamapGenerationOptionsWindow_OnGeneratePreview;
     }

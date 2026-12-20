@@ -82,7 +82,7 @@ public class DrawConnectedTilesMutation : Mutation
             SetTerrain(mapTile, placement.TileIndex, placement.SubTileIndex, GetLevel(placement.Height));
         }
 
-        MutationTarget.InvalidateMap();
+        AddRefreshPoints(affectedCellCoords);
     }
 
     private byte GetLevel(byte height) => (byte)Math.Min(originLevel + height, Constants.MaxMapHeightLevel);
@@ -281,8 +281,9 @@ public class DrawConnectedTilesMutation : Mutation
                 SetTerrain(mapTile, data.TileIndex, data.SubTileIndex, data.Level);
         }
 
+        AddRefreshPoints(affectedCellCoords);
+
         undoData.Clear();
         affectedCellCoords.Clear();
-        MutationTarget.InvalidateMap();
     }
 }
