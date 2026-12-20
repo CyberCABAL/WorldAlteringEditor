@@ -36,12 +36,12 @@ public class PlaceTerrainObjectCollectionLineMutation : Mutation
     {
         placement.Paint(Map, brushSize.GetCellsAlongLine(sourceCoords, direction, length), () =>
             terrainObjectCollection.Entries[MutationTarget.Randomizer.GetRandomNumber(0, terrainObjectCollection.Entries.Length - 1)].TerrainType);
-        MutationTarget.InvalidateMap();
+        AddRefreshPoints(placement.Cells);
     }
 
     public override void Undo()
     {
+        AddRefreshPoints(placement.Cells);
         placement.Undo(Map);
-        MutationTarget.InvalidateMap();
     }
 }

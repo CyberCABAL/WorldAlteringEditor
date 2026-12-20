@@ -458,10 +458,7 @@ public class PasteTerrainMutation : Mutation
 
     private void AddRefresh()
     {
-        if (copiedMapData.CopiedMapEntries.Count > 10)
-            MutationTarget.InvalidateMap();
-        else
-            MutationTarget.AddRefreshPoint(origin);
+        AddRefreshPoints(copiedMapData.CopiedMapEntries.Select(entry => origin + entry.Offset));
     }
 
     public override void Perform()

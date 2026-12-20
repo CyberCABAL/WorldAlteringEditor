@@ -242,9 +242,26 @@ public class MapView : IMapView, IMapScreenCropper
     private DepthStencilState objectRenderStencilState; // Depth stencil state for rendering objects. Reads and writes depth information. Also writes stencil information for shadow rendering.
     private DepthStencilState shadowRenderStencilState; // Depth stencil state for rendering shadows. Reads depth information. Also reads stencil information to avoid shadowing objects (the C&C engine does allow shadows on objects either).
 
+    /// <summary>
+    /// Schedules the visible portion of the map to be re-rendered after the given cell has changed.
+    /// Only the visible portion of the map is copied to the minimap, so if the cell is not visible,
+    /// the entire map is re-rendered for the minimap.
+    /// </summary>
     public void AddRefreshPoint(Point2D point, int size = 1)
     {
         InvalidateMap();
+
+        // Cursor previews add and remove temporary objects while the map is drawn, those don't need to reach the minimap
+        if (!minimapNeedsRefresh && !IsDrawing && MinimapUsers.Count > 0 && !IsCellVisible(point))
+            minimapNeedsRefresh = true;
+    }
+
+    private bool IsCellVisible(Point2D cellCoords)
+    {
+        Point2D cellCenterPoint = EditorState.Is2DMode ? CellMath.CellCenterPointFromCellCoords(cellCoords, Map) :
+            CellMath.CellCenterPointFromCellCoords_3D(cellCoords, Map);
+
+        return GetCameraRectangle().Contains(cellCenterPoint.X, cellCenterPoint.Y);
     }
 
     #region Screen-crop support for MCP

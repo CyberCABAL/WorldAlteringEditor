@@ -41,12 +41,12 @@ public class PlaceTerrainObjectCollectionMutation : Mutation, ICheckableMutation
     {
         placement.Paint(Map, brushSize.GetCells(cellCoords), () =>
             terrainObjectCollection.Entries[MutationTarget.Randomizer.GetRandomNumber(0, terrainObjectCollection.Entries.Length - 1)].TerrainType);
-        MutationTarget.InvalidateMap();
+        AddRefreshPoints(placement.Cells);
     }
 
     public override void Undo()
     {
+        AddRefreshPoints(placement.Cells);
         placement.Undo(Map);
-        MutationTarget.InvalidateMap();
     }
 }

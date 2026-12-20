@@ -44,6 +44,15 @@ public abstract class Mutation : IMutation
         HistoryMetadata = historyMetadata;
     }
 
+    /// <summary>
+    /// Schedules the map to be re-rendered after the given cells have changed.
+    /// </summary>
+    protected void AddRefreshPoints(IEnumerable<Point2D> cellCoords)
+    {
+        foreach (Point2D coords in cellCoords)
+            MutationTarget.AddRefreshPoint(coords, 1);
+    }
+
     private static readonly Point2D[] surroundingTiles = new Point2D[] { new Point2D(-1, 0), new Point2D(1, 0), new Point2D(0, -1), new Point2D(0, 1) };
 
     protected void ApplyGenericAutoLAT(int minX, int minY, int maxX, int maxY, Action<Point2D> addCellToUndoData)

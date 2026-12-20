@@ -41,7 +41,7 @@ public class PlaceMirroredOverlaysMutation : Mutation
         if (updateResourceFrames)
             UpdateResourceFrames();
 
-        MutationTarget.InvalidateMap();
+        AddRefreshPoints(original.Keys.Select(cell => cell.CoordsToPoint()));
     }
 
     private void UpdateResourceFrames()
@@ -77,6 +77,6 @@ public class PlaceMirroredOverlaysMutation : Mutation
                 entry.Value.Overlay.FrameIndex = entry.Value.Frame;
         }
 
-        MutationTarget.InvalidateMap();
+        AddRefreshPoints(original.Keys.Select(cell => cell.CoordsToPoint()));
     }
 }

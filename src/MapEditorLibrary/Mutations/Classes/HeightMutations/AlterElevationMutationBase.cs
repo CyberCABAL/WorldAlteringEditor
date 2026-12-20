@@ -107,7 +107,7 @@ public abstract class AlterElevationMutationBase : Mutation
         foreach (var cell in changedCells)
             RefreshCellLighting(cell);
 
-        MutationTarget.InvalidateMap();
+        AddRefreshPoints(undoData.Select(entry => entry.CellCoords));
         return changedCells;
     }
 
@@ -137,6 +137,6 @@ public abstract class AlterElevationMutationBase : Mutation
             RefreshCellLighting(cell);
         }
 
-        MutationTarget.InvalidateMap();
+        AddRefreshPoints(undoData.Select(entry => entry.CellCoords));
     }
 }

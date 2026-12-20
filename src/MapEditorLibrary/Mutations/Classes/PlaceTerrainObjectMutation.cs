@@ -47,12 +47,12 @@ public class PlaceTerrainObjectMutation : Mutation, ICheckableMutation
     public override void Perform()
     {
         placement.Paint(Map, brushSize.GetCells(cellCoords), () => terrainType);
-        MutationTarget.InvalidateMap();
+        AddRefreshPoints(placement.Cells);
     }
 
     public override void Undo()
     {
+        AddRefreshPoints(placement.Cells);
         placement.Undo(Map);
-        MutationTarget.InvalidateMap();
     }
 }

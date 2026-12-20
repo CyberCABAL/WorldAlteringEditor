@@ -77,7 +77,7 @@ public class DrawConnectedTilesMutation : Mutation
             RefreshCellLighting(mapTile);
         }
 
-        MutationTarget.InvalidateMap();
+        AddRefreshPoints(affectedCellCoords);
     }
 
     private IEnumerable<(Point2D Cell, int TileIndex, byte SubTileIndex, byte Height)> ResolveCellPlacements()
@@ -144,8 +144,9 @@ public class DrawConnectedTilesMutation : Mutation
             }
         }
 
+        AddRefreshPoints(affectedCellCoords);
+
         undoData.Clear();
         affectedCellCoords.Clear();
-        MutationTarget.InvalidateMap();
     }
 }
