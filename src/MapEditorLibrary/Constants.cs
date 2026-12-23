@@ -66,9 +66,6 @@ public static class Constants
 
     public const int TurretFrameCount = 32;
 
-    // TODO parse from Rules.ini
-    public const int ConditionYellowHP = 128;
-
     public const int VeterancyElite = 200;
     public const int VeterancyVeteran = 100;
 

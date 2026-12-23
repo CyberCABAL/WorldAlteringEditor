@@ -43,6 +43,9 @@ public class Rules
     public double ExtraInfantryLight { get; set; }
     public double ExtraAircraftLight { get; set; }
 
+    public double ConditionYellow { get; set; } = 0.5;
+    public double ConditionRed { get; set; } = 0.5;
+
     /// <summary>
     /// Initializes rules types from an INI file.
     /// </summary>
@@ -159,6 +162,8 @@ public class Rules
             ExtraUnitLight = audioVisualSection.GetDoubleValue(nameof(ExtraUnitLight), ExtraUnitLight);
             ExtraInfantryLight = audioVisualSection.GetDoubleValue(nameof(ExtraInfantryLight), ExtraInfantryLight);
             ExtraAircraftLight = audioVisualSection.GetDoubleValue(nameof(ExtraAircraftLight), ExtraAircraftLight);
+            ConditionYellow = audioVisualSection.GetPercentageValue(nameof(ConditionYellow), ConditionYellow);
+            ConditionRed = audioVisualSection.GetPercentageValue(nameof(ConditionRed), ConditionRed);
         }
     }
 
@@ -500,5 +505,22 @@ public class Rules
                 type.ArtConfig.TurretAnim = turretAnim;
             }
         }
+
+        SolveBuildingTypeDamagedHealth(type);
+    }
+
+    private void SolveBuildingTypeDamagedHealth(BuildingType type)
+    {
+        int yellowHealth = (int)(ConditionYellow * Constants.ObjectHealthMax);
+        int redHealth = (int)(ConditionRed * Constants.ObjectHealthMax);
+
+        type.DamagedAnimHealth = yellowHealth;
+        type.DamagedFrameHealth = yellowHealth;
+
+        // In RA2/YR, garrisonable buildings that can't be built (most civilian buildings)
+        // only switch to their damaged frame at ConditionRed. Their animations still switch at ConditionYellow.
+        // TS has no garrisonable buildings, so this never applies there.
+        if (type.CanBeOccupied)
+            type.DamagedFrameHealth = type.TechLevel > 0 ? Math.Max(yellowHealth, redHealth) : redHealth;
     }
 }

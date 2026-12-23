@@ -55,7 +55,7 @@ public class Animation : GameObject
 
         if (IsBuildingAnim && ParentBuilding != null)
         {
-            if (frameCount > 1 && ParentBuilding.HP < Constants.ConditionYellowHP)
+            if (frameCount > 1 && ParentBuilding.HP <= ParentBuilding.ObjectType.DamagedAnimHealth)
                 return frameCount / 4;
         }
 
@@ -69,7 +69,7 @@ public class Animation : GameObject
 
         if (IsBuildingAnim && ParentBuilding != null)
         {
-            if (ParentBuilding.HP < Constants.ConditionYellowHP)
+            if (ParentBuilding.HP <= ParentBuilding.ObjectType.DamagedAnimHealth)
                 return frameCount / 4 * 3;
         }
 
