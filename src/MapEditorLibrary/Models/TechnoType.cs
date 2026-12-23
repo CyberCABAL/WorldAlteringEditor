@@ -10,6 +10,7 @@ public abstract class TechnoType : GameObjectType
     public string Owner { get; set; }
     public bool NoShadow { get; set; }
 
+    public int Strength { get; set; }
     public int Cost { get; set; }
 
     public Weapon Primary { get; set; }

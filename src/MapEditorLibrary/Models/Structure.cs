@@ -152,6 +152,12 @@ public class Structure : Techno<BuildingType>
     /// </summary>
     public bool IsBaseNodeDummy { get; set; }
 
+    /// <summary>
+    /// Whether the building is only rubble in the game. The game converts the health to Strength points,
+    /// rounding down, and destroys a building that has none left as soon as the map starts.
+    /// </summary>
+    public bool IsRubble => ObjectType.LeaveRubble && HP * ObjectType.Strength / Constants.ObjectHealthMax == 0;
+
     public List<MapTile> LitTiles { get; set; } = new();
 
     public void LightTiles(MapTile[][] tiles)
@@ -287,6 +293,9 @@ public class Structure : Techno<BuildingType>
 
     public override int GetFrameIndex(int frameCount)
     {
+        if (IsRubble && BuildingType.HasRubbleFrame(frameCount))
+            return BuildingType.RubbleFrameIndex;
+
         if (frameCount > 1 && HP <= ObjectType.DamagedFrameHealth)
             return 1;
 
@@ -295,6 +304,9 @@ public class Structure : Techno<BuildingType>
 
     public override int GetShadowFrameIndex(int frameCount)
     {
+        if (IsRubble && BuildingType.HasRubbleFrame(frameCount))
+            return frameCount / 2 + BuildingType.RubbleFrameIndex;
+
         if (HP <= ObjectType.DamagedFrameHealth)
             return frameCount / 2 + 1;
 

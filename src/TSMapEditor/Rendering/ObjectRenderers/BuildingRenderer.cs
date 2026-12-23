@@ -20,7 +20,10 @@ public sealed class BuildingRenderer : ObjectRenderer<Structure>
 
     private DepthRectangle cachedDepth;
 
-    private bool isDrawingBib = false;
+    /// <summary>
+    /// Set while drawing graphics that lie on the ground below other objects, meaning bibs and rubble.
+    /// </summary>
+    private bool isDrawingOnGround = false;
 
     public override void InitDrawForObject(Structure gameObject)
     {
@@ -80,8 +83,22 @@ public sealed class BuildingRenderer : ObjectRenderer<Structure>
         return CellMath.GetDepthForPixel(lowerPoint.Y, gameObject.Position, Map);
     }
 
-    // The facing picks the image of Phobos Art.Facings buildings
-    protected override CommonDrawParams GetDrawParams(Structure gameObject) => TheaterGraphics.GetBuildingDrawParams(gameObject.ObjectType, gameObject.Facing);
+    protected override CommonDrawParams GetDrawParams(Structure gameObject)
+    {
+        var rubbleImage = GetRubbleImage(gameObject);
+        if (rubbleImage != null)
+            return new CommonDrawParams() { IniName = gameObject.ObjectType.ININame, ShapeImage = rubbleImage };
+
+        // The facing picks the image of Phobos Art.Facings buildings
+        return TheaterGraphics.GetBuildingDrawParams(gameObject.ObjectType, gameObject.Facing);
+    }
+
+    /// <summary>
+    /// Returns the rubble image of a building that is only rubble in the game.
+    /// Returns null if the building should be drawn normally.
+    /// </summary>
+    private ShapeImage GetRubbleImage(Structure gameObject)
+        => gameObject.IsRubble ? TheaterGraphics.GetBuildingRubbleImage(gameObject.ObjectType, gameObject.Facing) : null;
 
     protected override bool ShouldRenderReplacementText(Structure gameObject)
     {
@@ -140,6 +157,9 @@ public sealed class BuildingRenderer : ObjectRenderer<Structure>
 
     protected override DepthRectangle GetShadowDepthFromPosition(Structure gameObject, Rectangle drawingBounds)
     {
+        if (isDrawingOnGround)
+            return GetDepthFromPosition(gameObject, drawingBounds);
+
         // The default behaviour for shadows is to call GetDepthFromPosition,
         // but the adjusted behaviour of GetDepthFromPosition intended for the rendering
         // of turrets and other on-top-of-the-building objects results in shadows
@@ -187,7 +207,7 @@ public sealed class BuildingRenderer : ObjectRenderer<Structure>
             bottom += heightReferenceCell.Level * Constants.CellHeight;
         }
 
-        if (isDrawingBib)
+        if (isDrawingOnGround)
         {
             int topYReference = CellMath.CellTopLeftPointFromCellCoords(gameObject.Position, Map).Y;
             float topDepth = CellMath.GetDepthForPixelInCube(y, 0, topYReference, heightReferenceCell, Map);
@@ -295,10 +315,28 @@ public sealed class BuildingRenderer : ObjectRenderer<Structure>
 
     private void DrawBibGraphics(Structure gameObject, ShapeImage bibGraphics, Point2D drawPoint, in CommonDrawParams drawParams, bool affectedByLighting)
     {
-        isDrawingBib = true;
+        isDrawingOnGround = true;
         DrawShapeImage(gameObject, bibGraphics, 0, Color.White, true, gameObject.GetRemapColor(),
             affectedByLighting, !drawParams.ShapeImage.SubjectToLighting, drawPoint);
-        isDrawingBib = false;
+        isDrawingOnGround = false;
+    }
+
+    /// <summary>
+    /// Draws a building that is only rubble. In the game the building no longer exists and the rubble
+    /// belongs to the ground, so there are no animations, turret or bib, and other objects are drawn on top.
+    /// </summary>
+    private void DrawRubble(Structure gameObject, ShapeImage rubbleImage, Point2D drawPoint)
+    {
+        const float depthAddition = Constants.DepthEpsilon * (ObjectDepthAdjustments.Overlay - ObjectDepthAdjustments.Building);
+
+        isDrawingOnGround = true;
+        DrawShadow(gameObject);
+        DrawShapeImage(gameObject, rubbleImage, BuildingType.RubbleFrameIndex, Color.White, false, Color.White,
+            RenderDependencies.EditorState.IsLighting, false, drawPoint, depthAddition);
+        isDrawingOnGround = false;
+
+        if (RenderDependencies.EditorState.RenderInvisibleInGameObjects)
+            DrawFoundationLines(gameObject);
     }
 
     /// <summary>
@@ -325,6 +363,13 @@ public sealed class BuildingRenderer : ObjectRenderer<Structure>
 
     protected override void Render(Structure gameObject, Point2D drawPoint, in CommonDrawParams drawParams)
     {
+        var rubbleImage = GetRubbleImage(gameObject);
+        if (rubbleImage != null)
+        {
+            DrawRubble(gameObject, rubbleImage, drawPoint);
+            return;
+        }
+
         bool affectedByLighting = RenderDependencies.EditorState.IsLighting && (drawParams.ShapeImage != null && drawParams.ShapeImage.SubjectToLighting);
 
         // Bib is on the ground, gets grawn first
