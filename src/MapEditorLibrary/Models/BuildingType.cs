@@ -39,6 +39,12 @@ public class BuildingType : TechnoType, IArtConfigContainer
     public int TechLevel { get; set; } = 255;
 
     /// <summary>
+    /// If set, a destroyed building of this type leaves rubble behind,
+    /// provided that its image has a rubble frame. See <see cref="HasRubbleFrame(int)"/>.
+    /// </summary>
+    public bool LeaveRubble { get; set; }
+
+    /// <summary>
     /// A building of this type uses its damaged frame when its health is at or below this value.
     /// </summary>
     [INI(false)]
@@ -71,6 +77,16 @@ public class BuildingType : TechnoType, IArtConfigContainer
     {
         return ((facing * entryCount + 128) / 256) % entryCount;
     }
+
+    /// <summary>
+    /// The frame of a building's image that shows its rubble.
+    /// </summary>
+    public const int RubbleFrameIndex = 3;
+
+    /// <summary>
+    /// Returns whether an image with the given frame count, including shadow frames, has a rubble frame.
+    /// </summary>
+    public static bool HasRubbleFrame(int frameCount) => frameCount / 2 > RubbleFrameIndex;
 
     public override RTTIType WhatAmI() => RTTIType.BuildingType;
 }

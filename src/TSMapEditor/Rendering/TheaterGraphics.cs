@@ -157,6 +157,17 @@ public class TheaterGraphics : ITheater, ITheaterTileData
     /// </summary>
     public ShapeImage[][] BuildingArtFacingTextures { get; set; }
 
+    /// <summary>
+    /// Images for drawing each building type's rubble, or null for types that leave none.
+    /// They are separate from the regular images because rubble uses the theater palette and has no remap.
+    /// </summary>
+    public ShapeImage[] BuildingRubbleTextures { get; set; }
+
+    /// <summary>
+    /// Rubble images of each building type's Phobos Art.Facings entries, or null for types without them.
+    /// </summary>
+    public ShapeImage[][] BuildingArtFacingRubbleTextures { get; set; }
+
     public VoxelModel[] BuildingTurretModels { get; set; }
     public VoxelModel[] BuildingBarrelModels { get; set; }
     public ShapeImage[] UnitTextures { get; set; }
@@ -208,8 +219,18 @@ public class TheaterGraphics : ITheater, ITheaterTileData
     /// or it could not be loaded (the game does the same).
     /// </summary>
     public ShapeImage GetBuildingImage(BuildingType buildingType, byte facing)
+        => GetBuildingImage(buildingType, facing, BuildingTextures, BuildingArtFacingTextures);
+
+    /// <summary>
+    /// Returns the image for drawing the rubble of a building with the given facing,
+    /// or null if its type leaves no rubble.
+    /// </summary>
+    public ShapeImage GetBuildingRubbleImage(BuildingType buildingType, byte facing)
+        => GetBuildingImage(buildingType, facing, BuildingRubbleTextures, BuildingArtFacingRubbleTextures);
+
+    private static ShapeImage GetBuildingImage(BuildingType buildingType, byte facing, ShapeImage[] typeTextures, ShapeImage[][] typeArtFacingTextures)
     {
-        var artFacingTextures = BuildingArtFacingTextures[buildingType.Index];
+        var artFacingTextures = typeArtFacingTextures[buildingType.Index];
 
         if (artFacingTextures != null)
         {
@@ -218,7 +239,7 @@ public class TheaterGraphics : ITheater, ITheaterTileData
                 return artFacingTexture;
         }
 
-        return BuildingTextures[buildingType.Index];
+        return typeTextures[buildingType.Index];
     }
 
     public CommonDrawParams GetUnitDrawParams(UnitType unitType)
@@ -490,6 +511,8 @@ public class TheaterGraphics : ITheater, ITheaterTileData
         BuildingTextures = new ShapeImage[buildingTypes.Count];
         BuildingBibTextures = new ShapeImage[buildingTypes.Count];
         BuildingArtFacingTextures = new ShapeImage[buildingTypes.Count][];
+        BuildingRubbleTextures = new ShapeImage[buildingTypes.Count];
+        BuildingArtFacingRubbleTextures = new ShapeImage[buildingTypes.Count][];
 
         for (int i = 0; i < buildingTypes.Count; i++)
         {
@@ -503,7 +526,8 @@ public class TheaterGraphics : ITheater, ITheaterTileData
             bool affectedByLighting = buildingType.ArtConfig.TerrainPalette && Constants.TerrainPaletteBuildingsAffectedByLighting;
 
             // Loaded first because they do not need the type's own image
-            BuildingArtFacingTextures[i] = ReadBuildingArtFacingTextures(buildingType, palette, affectedByLighting, spriteSheetPreparation);
+            (BuildingArtFacingTextures[i], BuildingArtFacingRubbleTextures[i]) =
+                ReadBuildingArtFacingTextures(buildingType, palette, affectedByLighting, spriteSheetPreparation);
 
             string shpFileName;
             if (!string.IsNullOrWhiteSpace(buildingType.ArtConfig.Image))
@@ -559,6 +583,7 @@ public class TheaterGraphics : ITheater, ITheaterTileData
 
             BuildingTextures[i] = new ShapeImage(graphicsDevice, shpFile, shpData, palette,
                 affectedByLighting, buildingType.ArtConfig.Remapable, spriteSheetPreparation);
+            BuildingRubbleTextures[i] = ReadBuildingRubbleTexture(buildingType, shpFile, shpData, spriteSheetPreparation);
 
             // If this building has a bib, attempt to load it
             if (!string.IsNullOrWhiteSpace(buildingType.ArtConfig.BibShape))
@@ -608,17 +633,32 @@ public class TheaterGraphics : ITheater, ITheaterTileData
     }
 
     /// <summary>
+    /// Creates the image for drawing a building type's rubble from the SHP file of its regular image,
+    /// or returns null if the type leaves no rubble.
+    /// </summary>
+    private ShapeImage ReadBuildingRubbleTexture(BuildingType buildingType, ShpFile shpFile, byte[] shpData, SpriteSheetPreparation spriteSheetPreparation)
+    {
+        if (!buildingType.LeaveRubble || !BuildingType.HasRubbleFrame(shpFile.FrameCount))
+            return null;
+
+        // The game draws rubble as a part of the ground: always with the theater palette and terrain lighting
+        return new ShapeImage(graphicsDevice, shpFile, shpData, TheaterPalette, true, false, spriteSheetPreparation,
+            [BuildingType.RubbleFrameIndex, shpFile.FrameCount / 2 + BuildingType.RubbleFrameIndex]);
+    }
+
+    /// <summary>
     /// Loads the images of a building type's Phobos Art.Facings entries the way Phobos loads them,
     /// or returns null if the type has no entries. An image that cannot be loaded is left null.
     /// </summary>
-    private ShapeImage[] ReadBuildingArtFacingTextures(BuildingType buildingType, XNAPalette palette,
+    private (ShapeImage[] Textures, ShapeImage[] RubbleTextures) ReadBuildingArtFacingTextures(BuildingType buildingType, XNAPalette palette,
         bool affectedByLighting, SpriteSheetPreparation spriteSheetPreparation)
     {
         var artFacings = buildingType.ArtConfig.ArtFacings;
         if (artFacings.Length == 0)
-            return null;
+            return (null, null);
 
         var textures = new ShapeImage[artFacings.Length];
+        var rubbleTextures = new ShapeImage[artFacings.Length];
 
         for (int i = 0; i < artFacings.Length; i++)
         {
@@ -656,9 +696,10 @@ public class TheaterGraphics : ITheater, ITheaterTileData
 
             textures[i] = new ShapeImage(graphicsDevice, shpFile, shpData, palette,
                 affectedByLighting, buildingType.ArtConfig.Remapable, spriteSheetPreparation);
+            rubbleTextures[i] = ReadBuildingRubbleTexture(buildingType, shpFile, shpData, spriteSheetPreparation);
         }
 
-        return textures;
+        return (textures, rubbleTextures);
     }
 
     public void ReadAlphaImages(Rules rules)
@@ -1416,6 +1457,8 @@ public class TheaterGraphics : ITheater, ITheaterTileData
         TerrainObjectTextures = null;
         BuildingTextures = null;
         BuildingArtFacingTextures = null;
+        BuildingRubbleTextures = null;
+        BuildingArtFacingRubbleTextures = null;
         BuildingTurretModels = null;
         BuildingBarrelModels = null;
         UnitTextures = null;
