@@ -287,7 +287,7 @@ public class Structure : Techno<BuildingType>
 
     public override int GetFrameIndex(int frameCount)
     {
-        if (frameCount > 1 && HP < Constants.ConditionYellowHP)
+        if (frameCount > 1 && HP <= ObjectType.DamagedFrameHealth)
             return 1;
 
         return 0;
@@ -295,7 +295,7 @@ public class Structure : Techno<BuildingType>
 
     public override int GetShadowFrameIndex(int frameCount)
     {
-        if (HP < Constants.ConditionYellowHP)
+        if (HP <= ObjectType.DamagedFrameHealth)
             return frameCount / 2 + 1;
 
         return frameCount / 2;

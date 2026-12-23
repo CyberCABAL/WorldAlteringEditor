@@ -35,6 +35,21 @@ public class BuildingType : TechnoType, IArtConfigContainer
     public double LightBlueTint { get; set; }
     public int EditorZAdjust { get; set; }
     public bool Repairable { get; set; } = true;
+    public bool CanBeOccupied { get; set; }
+    public int TechLevel { get; set; } = 255;
+
+    /// <summary>
+    /// A building of this type uses its damaged frame when its health is at or below this value.
+    /// </summary>
+    [INI(false)]
+    public int DamagedFrameHealth { get; set; }
+
+    /// <summary>
+    /// The animations of a building of this type use their damaged frames
+    /// when the building's health is at or below this value.
+    /// </summary>
+    [INI(false)]
+    public int DamagedAnimHealth { get; set; }
 
     /// <summary>
     /// Phobos Art.Facings: art sections that give a building of this type its image
