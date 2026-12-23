@@ -23,6 +23,7 @@ public enum TriggerSortMode
     Name,
     Color,
     ColorThenName,
+    HouseThenName,
 }
 
 public class TriggersWindow : INItializableWindow, IOpenable
@@ -365,6 +366,7 @@ public class TriggersWindow : INItializableWindow, IOpenable
         sortContextMenu.AddItem(Translate(this, "SortByName", "Sort by Name"), () => TriggerSortMode = TriggerSortMode.Name);
         sortContextMenu.AddItem(Translate(this, "SortByColor" ,"Sort by Color"), () => TriggerSortMode = TriggerSortMode.Color);
         sortContextMenu.AddItem(Translate(this, "SortByColorName", "Sort by Color, then by Name"), () => TriggerSortMode = TriggerSortMode.ColorThenName);
+        sortContextMenu.AddItem(Translate(this, "SortByHouseName", "Sort by House, then by Name"), () => TriggerSortMode = TriggerSortMode.HouseThenName);
         AddChild(sortContextMenu);
 
         FindChild<EditorButton>("btnSortOptions").LeftClick += (s, e) => sortContextMenu.Open(GetCursorPoint());
@@ -2282,6 +2284,9 @@ public class TriggersWindow : INItializableWindow, IOpenable
                 break;                
             case TriggerSortMode.ColorThenName:
                 sortedTriggers = sortedTriggers.OrderBy(t => t.EditorColor).ThenBy(t => t.Name);
+                break;
+            case TriggerSortMode.HouseThenName:
+                sortedTriggers = sortedTriggers.OrderBy(t => t.HouseType?.ININame).ThenBy(t => t.Name);
                 break;
             case TriggerSortMode.ID:
             default:

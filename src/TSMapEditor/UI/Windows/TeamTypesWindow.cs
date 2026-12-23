@@ -17,6 +17,7 @@ public enum TeamTypeSortMode
     Name,
     Color,
     ColorThenName,
+    HouseThenName,
 }
 
 public class TaskForceEventArgs : EventArgs
@@ -186,6 +187,7 @@ public class TeamTypesWindow : INItializableWindow, IOpenable
         sortContextMenu.AddItem(Translate(this, "SortByName", "Sort by Name"), () => TeamTypeSortMode = TeamTypeSortMode.Name);
         sortContextMenu.AddItem(Translate(this, "SortByColor", "Sort by Color"), () => TeamTypeSortMode = TeamTypeSortMode.Color);
         sortContextMenu.AddItem(Translate(this, "SortByColorName", "Sort by Color, then by Name"), () => TeamTypeSortMode = TeamTypeSortMode.ColorThenName);
+        sortContextMenu.AddItem(Translate(this, "SortByHouseName", "Sort by House, then by Name"), () => TeamTypeSortMode = TeamTypeSortMode.HouseThenName);
         sortContextMenu.Width = (int)Renderer.MeasureString(sortContextMenu.Items[^1].Text, sortContextMenu.FontIndex).X + Constants.UIEmptySideSpace * 2;
         AddChild(sortContextMenu);
 
@@ -579,6 +581,9 @@ public class TeamTypesWindow : INItializableWindow, IOpenable
                 break;
             case TeamTypeSortMode.ColorThenName:
                 sortedTeamTypes = sortedTeamTypes.OrderBy(teamType => teamType.GetXNAColor().ToString()).ThenBy(teamType => teamType.Name);
+                break;
+            case TeamTypeSortMode.HouseThenName:
+                sortedTeamTypes = sortedTeamTypes.OrderBy(teamType => teamType.HouseType?.ININame).ThenBy(teamType => teamType.Name);
                 break;
             case TeamTypeSortMode.ID:
             default:

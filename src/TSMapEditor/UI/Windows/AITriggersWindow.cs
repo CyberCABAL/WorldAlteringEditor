@@ -17,6 +17,7 @@ public enum AITriggerSortMode
     Name,
     Color,
     ColorThenName,
+    HouseThenName,
 }
 
 public class AITriggersWindow : INItializableWindow, IOpenable
@@ -127,6 +128,7 @@ public class AITriggersWindow : INItializableWindow, IOpenable
         sortContextMenu.AddItem(Translate(this, "SortByName", "Sort by Name"), () => AiTriggerSortMode = AITriggerSortMode.Name);
         sortContextMenu.AddItem(Translate(this, "SortByColor", "Sort by Color"), () => AiTriggerSortMode = AITriggerSortMode.Color);
         sortContextMenu.AddItem(Translate(this, "SortByColorName", "Sort by Color, then by Name"), () => AiTriggerSortMode = AITriggerSortMode.ColorThenName);
+        sortContextMenu.AddItem(Translate(this, "SortByHouseName", "Sort by House, then by Name"), () => AiTriggerSortMode = AITriggerSortMode.HouseThenName);
         sortContextMenu.Width = (int)Renderer.MeasureString(sortContextMenu.Items[^1].Text, sortContextMenu.FontIndex).X + Constants.UIEmptySideSpace * 2;
         AddChild(sortContextMenu);
 
@@ -592,6 +594,9 @@ public class AITriggersWindow : INItializableWindow, IOpenable
                 break;
             case AITriggerSortMode.ColorThenName:
                 sortedAITriggers = sortedAITriggers.OrderBy(aiTrigger => GetAITriggerUIColor(aiTrigger).ToString()).ThenBy(aiTrigger => aiTrigger.Name);
+                break;
+            case AITriggerSortMode.HouseThenName:
+                sortedAITriggers = sortedAITriggers.OrderBy(aiTrigger => aiTrigger.OwnerName).ThenBy(aiTrigger => aiTrigger.Name);
                 break;
             case AITriggerSortMode.ID:
             default:
