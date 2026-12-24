@@ -55,7 +55,10 @@ public static class Constants
     public static int MaxMapWidth;
     public static int MaxMapHeight;
 
-    public const byte MaxMapHeightLevel = 12;
+    /// <summary>
+    /// The highest height level that a cell can have. 12 matches what the TS and RA2 engines are built for.
+    /// </summary>
+    public static byte MaxMapHeightLevel = 12;
     public static int MapYBaseline => MaxMapHeightLevel * CellHeight;
 
     public static int MaxWaypoint = 100;
@@ -141,6 +144,7 @@ public static class Constants
         MaxMapWidth = TextureSizeLimit / CellSizeX;
         CellSizeY = constantsIni.GetIntValue(ConstantsSectionName, nameof(CellSizeY), CellSizeY);
         MaxMapHeight = TextureSizeLimit / CellSizeY;
+        MaxMapHeightLevel = (byte)Math.Clamp(constantsIni.GetIntValue(ConstantsSectionName, nameof(MaxMapHeightLevel), MaxMapHeightLevel), 0, sbyte.MaxValue);
 
         TileColorBufferSize = constantsIni.GetIntValue(ConstantsSectionName, nameof(TileColorBufferSize), TileColorBufferSize);
 

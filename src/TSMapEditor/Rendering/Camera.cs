@@ -137,7 +137,7 @@ public class Camera
         if (_floatTopLeftPoint.X > maxX)
             _floatTopLeftPoint = new Vector2(maxX, _floatTopLeftPoint.Y);
 
-        int maxY = map.Size.Y * Constants.CellSizeY - (int)((windowManager.RenderResolutionY / 2) / ZoomLevel);
+        int maxY = map.HeightInPixelsWithCellHeight - (int)((windowManager.RenderResolutionY / 2) / ZoomLevel);
         if (_topLeftPoint.Y > maxY)
             _topLeftPoint = new Point2D(_topLeftPoint.X, maxY);
 

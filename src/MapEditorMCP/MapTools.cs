@@ -946,7 +946,7 @@ internal sealed class MapTools
         "Unavailable when get_map_info reports isFlatWorld as true.")]
     public async Task<MCPMapEditResult> SetCellsHeight(
         [Description("One or more map-cell coordinates. At most 10,000 entries are supported.")] List<MapCellCoordinate> cells,
-        [Description("Raw height level to assign, from 0 through 12.")] int height,
+        [Description("Raw height level to assign, from 0 through the maximum height level of the editor configuration.")] int height,
         [Description("Optional map revision. When supplied, rejects the call if the map changed.")] int? expectedRevision = null,
         CancellationToken cancellationToken = default)
     {

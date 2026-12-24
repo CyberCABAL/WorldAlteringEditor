@@ -287,7 +287,7 @@ public class DrawConnectedTilesCursorAction : CursorAction
 
         // The preview may already have changed the level at the first vertex.
         int? newLevel = GetTerrain(connectedTilePath[0])?.Level + extraHeight + delta;
-        if (newLevel is >= 0 and <= Constants.MaxMapHeightLevel)
+        if (newLevel >= 0 && newLevel <= Constants.MaxMapHeightLevel)
         {
             extraHeight += delta;
             RedrawPreview();
