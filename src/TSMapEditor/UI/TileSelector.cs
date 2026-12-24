@@ -62,7 +62,7 @@ public class TileSelector : EditorWindow
     private TileSetListBox lbTileSetList;
     private XNAContextMenu tileSetContextMenu;
 
-    private TileSetSortMode _tileSetSortMode;
+    private TileSetSortMode _tileSetSortMode = TileSetSortMode.Name;
     private TileSetSortMode TileSetSortMode
     {
         get => _tileSetSortMode;
@@ -70,6 +70,7 @@ public class TileSelector : EditorWindow
         {
             _tileSetSortMode = value;
             RefreshTileSets();
+            UIHelpers.CenterSelectedElement(lbTileSetList);
         }
     }
 

@@ -222,7 +222,7 @@ public class ScriptsWindow : INItializableWindow, IOpenable
     private bool isAddingAction = false;
     private int insertIndex = -1;
 
-    private ScriptSortMode _scriptSortMode;
+    private ScriptSortMode _scriptSortMode = ScriptSortMode.Name;
     private ScriptSortMode ScriptSortMode
     {
         get => _scriptSortMode;
@@ -232,7 +232,7 @@ public class ScriptsWindow : INItializableWindow, IOpenable
             {
                 _scriptSortMode = value;                    
             }
-            ListScripts();
+            RefreshListAndFollowSelection();
         }
     }
 
@@ -656,7 +656,7 @@ public class ScriptsWindow : INItializableWindow, IOpenable
         lbScriptTypes.SelectedItem.Text = tbName.Text;
     }
 
-    private void TbFilter_TextChanged(object sender, EventArgs e) => ListScripts();
+    private void TbFilter_TextChanged(object sender, EventArgs e) => RefreshListAndFollowSelection();
 
     private void DdScriptColor_SelectedIndexChanged(object sender, EventArgs e)
     {
@@ -1046,6 +1046,16 @@ public class ScriptsWindow : INItializableWindow, IOpenable
             AddCallback(RefreshScriptingData);
     }
 
+    /// <summary>
+    /// Refreshes the list after its sorting or filter has changed, keeping the edited
+    /// element selected and in view. If the filter hides the element, it is unselected.
+    /// </summary>
+    private void RefreshListAndFollowSelection()
+    {
+        RefreshScriptingData();
+        UIHelpers.CenterSelectedElement(lbScriptTypes);
+    }
+
     private void RefreshScriptingData()
     {
         var script = editedScript;
@@ -1076,7 +1086,10 @@ public class ScriptsWindow : INItializableWindow, IOpenable
         int index = lbScriptTypes.Items.FindIndex(lbi => lbi.Tag == script);
 
         if (index < 0)
+        {
+            lbScriptTypes.SelectedIndex = -1;
             return;
+        }
 
         lbScriptTypes.SelectedIndex = index;
         lbScriptTypes.ScrollToSelectedElement();

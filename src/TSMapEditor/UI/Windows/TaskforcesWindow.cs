@@ -48,7 +48,7 @@ public class TaskforcesWindow : INItializableWindow, IOpenable
 
     private TaskForce editedTaskForce;
 
-    private TaskForceSortMode _taskForceSortMode;
+    private TaskForceSortMode _taskForceSortMode = TaskForceSortMode.Name;
     private TaskForceSortMode TaskForceSortMode
     {
         get => _taskForceSortMode;
@@ -58,7 +58,7 @@ public class TaskforcesWindow : INItializableWindow, IOpenable
             {
                 _taskForceSortMode = value;
             }
-            ListTaskForces();
+            RefreshListAndFollowSelection();
         }
     }
 
@@ -97,7 +97,7 @@ public class TaskforcesWindow : INItializableWindow, IOpenable
 
         ListUnits();
 
-        tbFilter.TextChanged += (s, e) => ListTaskForces();
+        tbFilter.TextChanged += (s, e) => RefreshListAndFollowSelection();
 
         lbTaskForces.SelectedIndexChanged += LbTaskForces_SelectedIndexChanged;
         lbUnitEntries.SelectedIndexChanged += LbUnitEntries_SelectedIndexChanged;
@@ -167,6 +167,16 @@ public class TaskforcesWindow : INItializableWindow, IOpenable
     {
         if (Visible)
             AddCallback(RefreshScriptingData);
+    }
+
+    /// <summary>
+    /// Refreshes the list after its sorting or filter has changed, keeping the edited
+    /// element selected and in view. If the filter hides the element, it is unselected.
+    /// </summary>
+    private void RefreshListAndFollowSelection()
+    {
+        RefreshScriptingData();
+        UIHelpers.CenterSelectedElement(lbTaskForces);
     }
 
     private void RefreshScriptingData()

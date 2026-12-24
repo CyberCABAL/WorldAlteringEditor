@@ -78,6 +78,25 @@ public static class UIHelpers
         return current;
     }
 
+    /// <summary>
+    /// Scrolls a list box so that its selected element is as close to the middle of the view as possible.
+    /// Does nothing if no element is selected.
+    /// </summary>
+    public static void CenterSelectedElement(XNAListBox listBox)
+    {
+        if (listBox.SelectedItem == null)
+            return;
+
+        listBox.ScrollToBottom();
+        int maxViewTop = listBox.ViewTop;
+
+        // Let the list box calculate the element's position, as elements can span multiple lines
+        listBox.TopIndex = listBox.SelectedIndex;
+        int elementY = listBox.ViewTop;
+
+        listBox.ViewTop = Math.Clamp(elementY - (listBox.Height - listBox.LineHeight) / 2, 0, maxViewTop);
+    }
+
     public static void AddColorOptionsToDropDown(NamedColor[] colors, XNADropDown dropDown)
     {
         foreach (var supportedColor in colors)
