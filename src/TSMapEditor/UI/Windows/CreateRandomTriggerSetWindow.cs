@@ -54,7 +54,7 @@ public class CreateRandomTriggerSetWindow : INItializableWindow
         cbEveryDiff = FindChild<XNACheckBox>(nameof(cbEveryDiff));
         btnApply = FindChild<EditorButton>(nameof(btnApply));
 
-        ddColor.AddItem(Translate(this, "None", "None"));
+        ddColor.AddItem(Translate(this, "HouseColor", "House Color"));
         Array.ForEach(Trigger.SupportedColors, sc =>
         {
             ddColor.AddItem(Translate("NamedColors." + sc.Name, sc.Name), sc.Value);
@@ -71,7 +71,7 @@ public class CreateRandomTriggerSetWindow : INItializableWindow
         }
 
         string name = tbName.Text;
-        string color = ddColor.SelectedItem.Text == Translate(this, "None", "None") ? string.Empty : ddColor.SelectedItem.Text;
+        string color = ddColor.SelectedIndex < 1 ? string.Empty : ddColor.SelectedItem.Text;
         int elapsedTime = tbElapsedTime.Value;
         int count = tbNumTriggers.Value;
         int delay = tbDelay.Value;

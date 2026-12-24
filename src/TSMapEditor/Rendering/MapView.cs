@@ -1671,7 +1671,7 @@ public class MapView : IMapView, IMapScreenCropper
 
         const float cellTagAlpha = 0.45f;
 
-        Color color = cellTag.Tag.Trigger.EditorColor == null ? UISettings.ActiveSettings.AltColor : cellTag.Tag.Trigger.XNAColor;
+        Color color = cellTag.Tag.Trigger.GetXNAColor();
         Renderer.DrawTexture(EditorGraphics.CellTagTexture, 
             new Rectangle(drawPoint.X, drawPoint.Y, EditorGraphics.CellTagTexture.Width, EditorGraphics.CellTagTexture.Height), color * cellTagAlpha);
     }

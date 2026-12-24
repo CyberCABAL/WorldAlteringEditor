@@ -219,8 +219,8 @@ public class TagsWindow : INItializableWindow, IOpenable
         foreach (var tag in map.Tags)
         {
             Color color = lbTags.DefaultItemColor;
-            if (tag.Trigger != null && !string.IsNullOrWhiteSpace(tag.Trigger.EditorColor))
-                color = tag.Trigger.XNAColor;
+            if (tag.Trigger != null)
+                color = tag.Trigger.GetXNAColor();
 
             lbTags.AddItem(new XNAListBoxItem()
             {

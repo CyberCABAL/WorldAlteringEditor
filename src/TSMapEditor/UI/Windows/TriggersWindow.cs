@@ -171,7 +171,7 @@ public class TriggersWindow : INItializableWindow, IOpenable
 
         // Init color dropdown options
         ddTriggerColor = FindChild<XNADropDown>(nameof(ddTriggerColor));
-        ddTriggerColor.AddItem(Translate(this, "Color.None", "None"));
+        ddTriggerColor.AddItem(Translate(this, "HouseColor", "House Color"));
         UIHelpers.AddColorOptionsToDropDown(Trigger.SupportedColors, ddTriggerColor);
 
         lbEvents = FindChild<EditorListBox>(nameof(lbEvents));
@@ -2277,13 +2277,13 @@ public class TriggersWindow : INItializableWindow, IOpenable
         switch (TriggerSortMode)
         {
             case TriggerSortMode.Color:
-                sortedTriggers = sortedTriggers.OrderBy(t => t.EditorColor).ThenBy(t => t.ID);
+                sortedTriggers = sortedTriggers.OrderBy(t => t.GetXNAColor().ToString()).ThenBy(t => t.ID);
                 break;
             case TriggerSortMode.Name:
                 sortedTriggers = sortedTriggers.OrderBy(t => t.Name).ThenBy(t => t.ID);
                 break;                
             case TriggerSortMode.ColorThenName:
-                sortedTriggers = sortedTriggers.OrderBy(t => t.EditorColor).ThenBy(t => t.Name);
+                sortedTriggers = sortedTriggers.OrderBy(t => t.GetXNAColor().ToString()).ThenBy(t => t.Name);
                 break;
             case TriggerSortMode.HouseThenName:
                 sortedTriggers = sortedTriggers.OrderBy(t => t.HouseType?.ININame).ThenBy(t => t.Name);
@@ -2300,7 +2300,7 @@ public class TriggersWindow : INItializableWindow, IOpenable
             { 
                 Text = trigger.Name, 
                 Tag = trigger, 
-                TextColor = trigger.EditorColor == null ? lbTriggers.DefaultItemColor : trigger.XNAColor
+                TextColor = trigger.GetXNAColor()
             });
         }
 
@@ -2428,15 +2428,8 @@ public class TriggersWindow : INItializableWindow, IOpenable
 
     private void DdTriggerColor_SelectedIndexChanged(object sender, EventArgs e)
     {
-        if (ddTriggerColor.SelectedIndex < 1)
-        {
-            editedTrigger.EditorColor = null;
-            lbTriggers.SelectedItem.TextColor = lbTriggers.DefaultItemColor;
-            return;
-        }
-
-        editedTrigger.EditorColor = (string)ddTriggerColor.SelectedItem.Tag;
-        lbTriggers.SelectedItem.TextColor = ddTriggerColor.SelectedItem.TextColor.Value;
+        editedTrigger.EditorColor = ddTriggerColor.SelectedIndex < 1 ? null : (string)ddTriggerColor.SelectedItem.Tag;
+        lbTriggers.SelectedItem.TextColor = editedTrigger.GetXNAColor();
     }
 
     private void DdType_SelectedIndexChanged(object sender, EventArgs e)
@@ -2449,6 +2442,7 @@ public class TriggersWindow : INItializableWindow, IOpenable
     private void DdHouse_SelectedIndexChanged(object sender, EventArgs e)
     {
         editedTrigger.HouseType = (HouseType)ddHouseType.SelectedItem.Tag;
+        lbTriggers.SelectedItem.TextColor = editedTrigger.GetXNAColor();
     }
 
     private void ChkDisabled_CheckedChanged(object sender, EventArgs e)
@@ -2752,10 +2746,10 @@ public class TriggersWindow : INItializableWindow, IOpenable
                 goto case TriggerParamType.Unused;
             case TriggerParamType.Trigger:
                 Trigger trigger = map.Triggers.Find(t => t.ID == paramValue);
-                if (trigger == null || trigger.EditorColor == null)
+                if (trigger == null)
                     goto case TriggerParamType.Unused;
 
-                return trigger.XNAColor;
+                return trigger.GetXNAColor();
             case TriggerParamType.Color:
                 var color = map.Rules.Colors.Find(color => color.Index == intValue);
                 if (color == null)

@@ -49,7 +49,7 @@ public class Trigger : IIDContainer
     private string _editorColor;
     /// <summary>
     /// Editor-only. The color of the trigger in the UI.
-    /// If null, the trigger should be displayed with the default UI text color.
+    /// If null, the trigger is displayed with the color of its house.
     /// </summary>
     public string EditorColor
     {
@@ -63,7 +63,7 @@ public class Trigger : IIDContainer
                 int index = Array.FindIndex(SupportedColors, c => c.Name == value);
                 if (index > -1)
                 {
-                    XNAColor = SupportedColors[index].Value;
+                    editorColorValue = SupportedColors[index].Value;
                 }
                 else
                 {
@@ -75,7 +75,12 @@ public class Trigger : IIDContainer
         }
     }
 
-    public Color XNAColor;
+    private Color editorColorValue;
+
+    /// <summary>
+    /// Returns the color that the trigger should be displayed with in the UI.
+    /// </summary>
+    public Color GetXNAColor() => EditorColor != null ? editorColorValue : Helpers.GetHouseTypeUITextColor(HouseType);
 
     /// <summary>
     /// Creates and returns a deep clone of this trigger.
