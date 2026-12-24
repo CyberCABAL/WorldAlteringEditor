@@ -79,7 +79,7 @@ public class TeamTypesWindow : INItializableWindow, IOpenable
     private SelectScriptWindow selectScriptWindow;
     private SelectTagWindow selectTagWindow;
 
-    private TeamTypeSortMode _teamTypeSortMode;
+    private TeamTypeSortMode _teamTypeSortMode = TeamTypeSortMode.Name;
     private TeamTypeSortMode TeamTypeSortMode
     {
         get => _teamTypeSortMode;
@@ -89,7 +89,7 @@ public class TeamTypesWindow : INItializableWindow, IOpenable
             {
                 _teamTypeSortMode = value;                    
             }
-            ListTeamTypes();
+            RefreshListAndFollowSelection();
         }
     }
 
@@ -259,6 +259,16 @@ public class TeamTypesWindow : INItializableWindow, IOpenable
     {
         if (Visible)
             AddCallback(RefreshScriptingData);
+    }
+
+    /// <summary>
+    /// Refreshes the list after its sorting or filter has changed, keeping the edited
+    /// element selected and in view. If the filter hides the element, it is unselected.
+    /// </summary>
+    private void RefreshListAndFollowSelection()
+    {
+        RefreshScriptingData();
+        UIHelpers.CenterSelectedElement(lbTeamTypes);
     }
 
     private void RefreshScriptingData()
@@ -487,7 +497,7 @@ public class TeamTypesWindow : INItializableWindow, IOpenable
         map.TeamTypesChanged += Map_TeamTypesChanged;
     }
 
-    private void TbFilter_TextChanged(object sender, EventArgs e) => ListTeamTypes();
+    private void TbFilter_TextChanged(object sender, EventArgs e) => RefreshListAndFollowSelection();
 
     private void LbTeamTypes_SelectedIndexChanged(object sender, EventArgs e) => RefreshSelectedTeamType();
 

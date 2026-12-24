@@ -56,7 +56,7 @@ public class AITriggersWindow : INItializableWindow, IOpenable
 
     private AITriggerType editedAITrigger;
 
-    private AITriggerSortMode _aiTriggerSortMode;
+    private AITriggerSortMode _aiTriggerSortMode = AITriggerSortMode.Name;
     private AITriggerSortMode AiTriggerSortMode
     {
         get => _aiTriggerSortMode;
@@ -66,7 +66,7 @@ public class AITriggersWindow : INItializableWindow, IOpenable
             {
                 _aiTriggerSortMode = value;                    
             }
-            ListAITriggers();
+            RefreshListAndFollowSelection();
         }
     }
 
@@ -455,7 +455,7 @@ public class AITriggersWindow : INItializableWindow, IOpenable
         chkEnabledOnHard.CheckedChanged += ChkEnabledOnHard_CheckedChanged;
     }
 
-    private void TbFilter_TextChanged(object sender, EventArgs e) => ListAITriggers();
+    private void TbFilter_TextChanged(object sender, EventArgs e) => RefreshListAndFollowSelection();
 
     private void TbName_TextChanged(object sender, EventArgs e)
     {
@@ -546,6 +546,16 @@ public class AITriggersWindow : INItializableWindow, IOpenable
     {
         if (Visible && e.AffectsAny(typeof(AITriggerType), typeof(TeamType)))
             AddCallback(RefreshScriptingData);
+    }
+
+    /// <summary>
+    /// Refreshes the list after its sorting or filter has changed, keeping the edited
+    /// element selected and in view. If the filter hides the element, it is unselected.
+    /// </summary>
+    private void RefreshListAndFollowSelection()
+    {
+        RefreshScriptingData();
+        UIHelpers.CenterSelectedElement(lbAITriggers);
     }
 
     private void RefreshScriptingData()

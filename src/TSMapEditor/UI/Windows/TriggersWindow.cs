@@ -134,7 +134,7 @@ public class TriggersWindow : INItializableWindow, IOpenable
     /// </summary>
     private bool isAttachingTrigger;
 
-    private TriggerSortMode _triggerSortMode;
+    private TriggerSortMode _triggerSortMode = TriggerSortMode.Name;
     private TriggerSortMode TriggerSortMode
     {
         get => _triggerSortMode;
@@ -144,7 +144,7 @@ public class TriggersWindow : INItializableWindow, IOpenable
             {
                 _triggerSortMode = value;
             }
-            ListTriggers();
+            RefreshListAndFollowSelection();
         }
     }
 
@@ -2465,7 +2465,7 @@ public class TriggersWindow : INItializableWindow, IOpenable
         lbTriggers.SelectedItem.Text = tbName.Text;
     }
 
-    private void TbFilter_TextChanged(object sender, EventArgs e) => ListTriggers();
+    private void TbFilter_TextChanged(object sender, EventArgs e) => RefreshListAndFollowSelection();
 
     private void LbActions_SelectedIndexChanged(object sender, EventArgs e)
     {
@@ -3016,6 +3016,16 @@ public class TriggersWindow : INItializableWindow, IOpenable
     {
         if (Visible)
             AddCallback(RefreshScriptingData);
+    }
+
+    /// <summary>
+    /// Refreshes the list after its sorting or filter has changed, keeping the edited
+    /// element selected and in view. If the filter hides the element, it is unselected.
+    /// </summary>
+    private void RefreshListAndFollowSelection()
+    {
+        RefreshScriptingData();
+        UIHelpers.CenterSelectedElement(lbTriggers);
     }
 
     private void RefreshScriptingData()
