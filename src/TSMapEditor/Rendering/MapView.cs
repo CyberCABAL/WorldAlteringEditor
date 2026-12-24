@@ -123,7 +123,14 @@ public class MapView : IMapView, IMapScreenCropper
         new Color(153, 20, 48),
         new Color(80, 190, 56),
         new Color(56, 89, 133),
-        new Color(194, 198, 255)
+        new Color(194, 198, 255),
+        // The original game art ends at level 14, the rest are our own colors
+        new Color(240, 130, 30),
+        new Color(245, 230, 70),
+        new Color(40, 190, 180),
+        new Color(130, 60, 190),
+        new Color(110, 110, 110),
+        new Color(255, 255, 255)
     };
 
     public MapView(WindowManager windowManager, Map map, TheaterGraphics theaterGraphics, EditorGraphics editorGraphics, EditorState editorState)
@@ -1229,7 +1236,7 @@ public class MapView : IMapView, IMapScreenCropper
             {
                 textureToDraw = EditorGraphics.GenericTileWithBorderTexture;
                 sourceRectangle = new Rectangle(0, 0, textureToDraw.Width, textureToDraw.Height);
-                color = MarbleMadnessTileHeightLevelColors[level];
+                color = MarbleMadnessTileHeightLevelColors[level % MarbleMadnessTileHeightLevelColors.Length];
             }
         }
 
