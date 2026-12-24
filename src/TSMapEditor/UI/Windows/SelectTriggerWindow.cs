@@ -57,7 +57,7 @@ public class SelectTriggerWindow : SelectObjectWindow<Trigger>
             { 
                 Text = $"{trigger.ID} {trigger.Name}",
                 Tag = trigger, 
-                TextColor = trigger.EditorColor == null ? lbObjectList.DefaultItemColor : trigger.XNAColor
+                TextColor = trigger.GetXNAColor()
             });
             
             if (trigger == SelectedObject)

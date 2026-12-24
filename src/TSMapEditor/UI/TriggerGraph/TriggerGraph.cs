@@ -30,7 +30,7 @@ internal sealed class TriggerGraphModel
     public static TriggerGraphModel Create(Map map)
     {
         var triggers = map.Triggers.ToDictionary(trigger => trigger,
-            trigger => new TriggerGraphNode(trigger, trigger.Name, trigger.ID, trigger.EditorColor == null ? null : trigger.XNAColor));
+            trigger => new TriggerGraphNode(trigger, trigger.Name, trigger.ID, trigger.EditorColor == null && trigger.HouseType == null ? null : trigger.GetXNAColor()));
         var variables = map.LocalVariables.ToDictionary(variable => variable.Index,
             variable => new TriggerGraphNode(variable, variable.Name, variable.Index.ToString(CultureInfo.InvariantCulture)));
 

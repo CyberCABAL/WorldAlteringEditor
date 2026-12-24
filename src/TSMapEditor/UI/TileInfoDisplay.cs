@@ -119,7 +119,7 @@ public class TileInfoDisplay : EditorPanel
             textRenderer.AddTextLine(new XNATextPart(Translate(this, "CellTag", "CellTag: "),
                 Constants.UIDefaultFont, subtleTextColor));
             textRenderer.AddTextPart(new XNATextPart(cellTag.Tag.Name + " (" + cellTag.Tag.ID + ")",
-                Constants.UIDefaultFont, cellTag.Tag.Trigger.EditorColor == null ? baseTextColor : cellTag.Tag.Trigger.XNAColor));
+                Constants.UIDefaultFont, cellTag.Tag.Trigger.GetXNAColor()));
         }
 
         Overlay overlay = MapTile.Overlay;

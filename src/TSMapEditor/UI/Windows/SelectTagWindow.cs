@@ -60,8 +60,7 @@ public class SelectTagWindow : SelectObjectWindow<Tag>
 
             if (trigger != null)
             {
-                if (!string.IsNullOrWhiteSpace(trigger.EditorColor))
-                    color = trigger.XNAColor;
+                color = trigger.GetXNAColor();
 
                 string tagName = tag.Name;
 
