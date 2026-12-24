@@ -25,6 +25,7 @@ public class WindowController : XNAWindowController
     public TagsWindow TagsWindow { get; private set; }
     public AITriggersWindow AITriggersWindow { get; private set; }
     public PlaceWaypointWindow PlaceWaypointWindow { get; private set; }
+    public WaypointOptionsWindow WaypointOptionsWindow { get; private set; }
     public LocalVariablesWindow LocalVariablesWindow { get; private set; }
     public StructureOptionsWindow StructureOptionsWindow { get; private set; }
     public VehicleOptionsWindow VehicleOptionsWindow { get; private set; }
@@ -92,6 +93,9 @@ public class WindowController : XNAWindowController
 
         PlaceWaypointWindow = new PlaceWaypointWindow(WindowParentControl.WindowManager, map, cursorActionTarget.MutationManager, cursorActionTarget.MutationTarget);
         RegisterWindow(PlaceWaypointWindow);
+
+        WaypointOptionsWindow = new WaypointOptionsWindow(WindowParentControl.WindowManager, map, cursorActionTarget.MutationManager, cursorActionTarget.MutationTarget);
+        RegisterWindow(WaypointOptionsWindow);
 
         LocalVariablesWindow = new LocalVariablesWindow(WindowParentControl.WindowManager, map, referenceListWindow);
         RegisterWindow(LocalVariablesWindow);

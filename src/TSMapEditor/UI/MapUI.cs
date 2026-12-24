@@ -558,6 +558,15 @@ public class MapUI : XNAControl, ICursorActionTarget, IMutationTarget, IMapScree
     {
         if (tileUnderCursor != null && CursorAction == null)
         {
+            // Objects take priority over waypoints on the same cell, unless Ctrl is held down
+            if (tileUnderCursor.Waypoints.Count > 0 &&
+                (EditorState.RenderObjectFlags & RenderObjectFlags.Waypoints) == RenderObjectFlags.Waypoints &&
+                (Keyboard.IsCtrlHeldDown() || !tileUnderCursor.HasTechno()))
+            {
+                windowController.WaypointOptionsWindow.Open(tileUnderCursor.Waypoints);
+                return;
+            }
+
             if (tileUnderCursor.Structures.Count > 0)
                 windowController.StructureOptionsWindow.Open(tileUnderCursor.Structures[0]);
 
