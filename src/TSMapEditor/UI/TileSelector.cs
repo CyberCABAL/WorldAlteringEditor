@@ -2,13 +2,13 @@
 using MapEditorLibrary.CCEngine;
 using MapEditorLibrary.Models;
 using Microsoft.Xna.Framework;
+using Rampastring.Tools;
 using Rampastring.XNAUI;
 using Rampastring.XNAUI.XNAControls;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using TSMapEditor.Rendering;
-using TSMapEditor.Settings;
 using TSMapEditor.UI.Controls;
 using TSMapEditor.UI.CursorActions;
 
@@ -62,6 +62,16 @@ public class TileSelector : EditorWindow
     private TileSetListBox lbTileSetList;
     private XNAContextMenu tileSetContextMenu;
 
+    /// <summary>
+    /// One entry for each tile set, regardless of the groups in the theater's configuration.
+    /// </summary>
+    private List<TileSetGroup> separateTileSets;
+
+    /// <summary>
+    /// The groups in the theater's configuration, and one entry for each tile set that belongs to none of them.
+    /// </summary>
+    private List<TileSetGroup> groupedTileSets;
+
     private TileSetSortMode _tileSetSortMode = TileSetSortMode.Name;
     private TileSetSortMode TileSetSortMode
     {
@@ -73,6 +83,26 @@ public class TileSelector : EditorWindow
             UIHelpers.CenterSelectedElement(lbTileSetList);
         }
     }
+
+    private bool _groupTileSets = true;
+    private bool GroupTileSets
+    {
+        get => _groupTileSets;
+        set
+        {
+            _groupTileSets = value;
+
+            // Follow the displayed tiles to the entry that has them in the other list
+            var displayedTileSet = TileDisplay.TileSetGroup?.Members[0].TileSet;
+            if (displayedTileSet != null)
+                TileDisplay.SetTileSetGroup(ListedTileSetGroups.Find(group => group.Members.Exists(member => member.TileSet == displayedTileSet)));
+
+            RefreshTileSets();
+            UIHelpers.CenterSelectedElement(lbTileSetList);
+        }
+    }
+
+    private List<TileSetGroup> ListedTileSetGroups => GroupTileSets ? groupedTileSets : separateTileSets;
 
     private bool isBeingDragged = false;
     private int previousMouseY;
@@ -91,8 +121,9 @@ public class TileSelector : EditorWindow
         tbSearch.Width = Constants.TileSetListWidth - btnSort.Width;
         tbSearch.Suggestion = Translate(this, "SearchTileSets", "Search TileSet...");
         AddChild(tbSearch);
+        tbSearch.ItemMatches = ItemMatchesSearch;
 
-        lbTileSetList = new TileSetListBox(WindowManager, theaterGraphics.Theater.TileSets.Count);
+        lbTileSetList = new TileSetListBox(WindowManager);
         lbTileSetList.Name = nameof(lbTileSetList);
         lbTileSetList.Y = tbSearch.Bottom;
         lbTileSetList.Height = Height - tbSearch.Bottom;
@@ -117,6 +148,13 @@ public class TileSelector : EditorWindow
         sortContextMenu.Width = 200;
         sortContextMenu.AddItem(Translate(this, "SortById", "Sort by ID"), () => TileSetSortMode = TileSetSortMode.ID);
         sortContextMenu.AddItem(Translate(this, "SortByName", "Sort by Name"), () => TileSetSortMode = TileSetSortMode.Name);
+
+        if (theaterGraphics.Theater.TileSetGroups.Count > 0)
+        {
+            sortContextMenu.AddItem(Translate(this, "GroupTileSets", "Group TileSets"), () => GroupTileSets = true, null, () => !GroupTileSets);
+            sortContextMenu.AddItem(Translate(this, "UngroupTileSets", "Ungroup TileSets"), () => GroupTileSets = false, null, () => GroupTileSets);
+        }
+
         AddChild(sortContextMenu);
 
         btnSort.LeftClick += (s, e) => sortContextMenu.Open(GetCursorPoint());
@@ -125,14 +163,14 @@ public class TileSelector : EditorWindow
         tileSetContextMenu.Name = nameof(tileSetContextMenu);
         tileSetContextMenu.Width = 200;
         tileSetContextMenu.AddItem(Translate(this, "Pin", "Pin"),
-            () => { lbTileSetList.SetTileSetAsFavourite((TileSet)lbTileSetList.SelectedItem.Tag); RefreshTileSets(); },
+            () => { lbTileSetList.SetAsFavourite((TileSetGroup)lbTileSetList.SelectedItem.Tag); RefreshTileSets(); },
             null,
-            () => lbTileSetList.SelectedItem != null && !lbTileSetList.IsTileSetFavourite((TileSet)lbTileSetList.SelectedItem.Tag));
+            () => lbTileSetList.SelectedItem != null && !lbTileSetList.IsFavourite((TileSetGroup)lbTileSetList.SelectedItem.Tag));
 
         tileSetContextMenu.AddItem(Translate(this, "Unpin", "Unpin"),
-            () => { lbTileSetList.ClearFavouriteStatus((TileSet)lbTileSetList.SelectedItem.Tag); RefreshTileSets(); },
+            () => { lbTileSetList.ClearFavouriteStatus((TileSetGroup)lbTileSetList.SelectedItem.Tag); RefreshTileSets(); },
             null,
-            () => lbTileSetList.SelectedItem != null && lbTileSetList.IsTileSetFavourite((TileSet)lbTileSetList.SelectedItem.Tag));
+            () => lbTileSetList.SelectedItem != null && lbTileSetList.IsFavourite((TileSetGroup)lbTileSetList.SelectedItem.Tag));
 
         tileSetContextMenu.AddItem(Translate(this, "UnpinAll", "Unpin All"),
             () => { lbTileSetList.ClearAllFavourites(); RefreshTileSets(); });
@@ -144,7 +182,7 @@ public class TileSelector : EditorWindow
 
         base.Initialize();
 
-        LoadPinnedTileSets();
+        InitTileSetGroups();
         RefreshTileSets();
 
         KeyboardCommands.Instance.NextTileSet.Action = NextTileSet;
@@ -152,16 +190,39 @@ public class TileSelector : EditorWindow
         WindowManager.RenderResolutionChanged += WindowManager_RenderResolutionChanged;
     }
 
-    private void LoadPinnedTileSets()
+    private void InitTileSetGroups()
     {
-        UserSettings.Instance.PinnedTileSets.DoForAllEntries(pinnedTileSetName =>
+        var theater = theaterGraphics.Theater;
+        var placeableTileSets = theater.TileSets.FindAll(ts => ts.NonMarbleMadness < 0 && ts.AllowToPlace && ts.LoadedTileCount > 0);
+
+        separateTileSets = placeableTileSets.ConvertAll(tileSet => new TileSetGroup(tileSet));
+
+        groupedTileSets = theater.TileSetGroups
+            .Select(group => new TileSetGroup(group.Name, group.TranslatedName,
+                group.Members.FindAll(member => placeableTileSets.Contains(member.TileSet))))
+            .Where(group => group.Members.Count > 0)
+            .ToList();
+
+        var groupedTiles = groupedTileSets.SelectMany(group => group.Members).ToLookup(member => member.TileSet, member => member.TileIndices);
+        groupedTileSets.AddRange(separateTileSets.Where(entry => !groupedTiles.Contains(entry.Members[0].TileSet)));
+
+        foreach (var tileSetTiles in groupedTiles)
         {
-            var tileSet = theaterGraphics.Theater.TileSets.Find(ts => ts.AllowToPlace && ts.SetName == pinnedTileSetName);
-            if (tileSet != null)
+            TileSet tileSet = tileSetTiles.Key;
+            var missingTiles = Enumerable.Range(0, tileSet.LoadedTileCount).Except(tileSetTiles.SelectMany(tileIndices => tileIndices)).ToList();
+
+            if (missingTiles.Count > 0)
             {
-                lbTileSetList.SetTileSetAsFavourite(tileSet);
+                Logger.Log($"Warning: Tiles of TileSet {tileSet.SetName} ({tileSet.Index}) that are not in any tile set group: " +
+                    string.Join(", ", missingTiles.Select(tileIndex => tileIndex + 1)));
             }
-        });
+        }
+    }
+
+    private static bool ItemMatchesSearch(XNAListBoxItem item, string text)
+    {
+        return item.Text.Contains(text, StringComparison.OrdinalIgnoreCase) ||
+            ((TileSetGroup)item.Tag).Members.Exists(member => member.TileSet.TranslatedName.Contains(text, StringComparison.OrdinalIgnoreCase));
     }
 
     private void LbTileSetList_RightClick(object sender, EventArgs e)
@@ -184,17 +245,25 @@ public class TileSelector : EditorWindow
         base.Kill();
     }
 
-    public IEnumerable<TileSet> TileSets => lbTileSetList.Items.Select(item => (TileSet)item.Tag);
+    public IEnumerable<TileSetGroup> TileSetGroups => lbTileSetList.Items.Select(item => (TileSetGroup)item.Tag);
 
-    public void SelectTileSet(TileSet tileSet)
+    /// <summary>
+    /// Selects a tile set group from the list.
+    /// </summary>
+    /// <param name="tileSetGroup">The group to select.</param>
+    /// <param name="tileSet">The tile set of the group to scroll to. Optional.</param>
+    public void SelectTileSetGroup(TileSetGroup tileSetGroup, TileSet tileSet = null)
     {
         editorState.CursorAction = null;
         tbSearch.Text = tbSearch.Suggestion;
-        lbTileSetList.SelectedIndex = lbTileSetList.Items.FindIndex(item => item.Tag == tileSet);
+        lbTileSetList.SelectedIndex = lbTileSetList.Items.FindIndex(item => item.Tag == tileSetGroup);
         lbTileSetList.TopIndex = lbTileSetList.SelectedIndex;
 
         if (lbTileSetList.IsScrolledToBottom())
             lbTileSetList.ScrollToBottom();
+
+        if (tileSet != null)
+            TileDisplay.ScrollToTileSet(tileSet);
     }
 
     private void NextTileSet()
@@ -283,11 +352,7 @@ public class TileSelector : EditorWindow
 
     private void LbTileSetList_SelectedIndexChanged(object sender, EventArgs e)
     {
-        TileSet tileSet = null;
-        if (lbTileSetList.SelectedItem != null)
-            tileSet = lbTileSetList.SelectedItem.Tag as TileSet;
-
-        TileDisplay.SetTileSet(tileSet);
+        TileDisplay.SetTileSetGroup(lbTileSetList.SelectedItem?.Tag as TileSetGroup);
 
         // Unselect the listbox
         if (WindowManager.SelectedControl == lbTileSetList)
@@ -297,38 +362,32 @@ public class TileSelector : EditorWindow
     private void RefreshTileSets()
     {
         lbTileSetList.Clear();
-        IOrderedEnumerable<TileSet> sortedTileSets = theaterGraphics.Theater.TileSets.OrderBy(ts => !lbTileSetList.IsTileSetFavourite(ts));
+        IOrderedEnumerable<TileSetGroup> sortedGroups = ListedTileSetGroups.OrderBy(group => !lbTileSetList.IsFavourite(group));
 
         switch (TileSetSortMode)
         {
             case TileSetSortMode.ID:
-                sortedTileSets = sortedTileSets.ThenBy(ts => ts.Index);
+                sortedGroups = sortedGroups.ThenBy(group => group.Members[0].TileSet.Index);
                 break;
             case TileSetSortMode.Name:
-                sortedTileSets = sortedTileSets.ThenBy(ts => ts.TranslatedName);
+                sortedGroups = sortedGroups.ThenBy(group => group.TranslatedName);
                 break;
         }
 
-        foreach (TileSet tileSet in sortedTileSets)
+        foreach (TileSetGroup tileSetGroup in sortedGroups)
         {
-            if (tileSet.NonMarbleMadness > -1)
-                continue;
-
-            if (tileSet.AllowToPlace && tileSet.LoadedTileCount > 0)
+            lbTileSetList.AddItem(new XNAListBoxItem()
             {
-                lbTileSetList.AddItem(new XNAListBoxItem()
-                {
-                    Text = tileSet.TranslatedName,
-                    Tag = tileSet,
-                    TextColor = tileSet.Color.HasValue ? tileSet.Color.Value : UISettings.ActiveSettings.AltColor
-                });
+                Text = tileSetGroup.TranslatedName,
+                Tag = tileSetGroup,
+                TextColor = tileSetGroup.Color ?? UISettings.ActiveSettings.AltColor
+            });
 
-                if (tileSet == TileDisplay.TileSet)
-                {
-                    lbTileSetList.SelectedIndexChanged -= LbTileSetList_SelectedIndexChanged;
-                    lbTileSetList.SelectedIndex = lbTileSetList.Items.Count - 1;
-                    lbTileSetList.SelectedIndexChanged += LbTileSetList_SelectedIndexChanged;
-                }
+            if (tileSetGroup == TileDisplay.TileSetGroup)
+            {
+                lbTileSetList.SelectedIndexChanged -= LbTileSetList_SelectedIndexChanged;
+                lbTileSetList.SelectedIndex = lbTileSetList.Items.Count - 1;
+                lbTileSetList.SelectedIndexChanged += LbTileSetList_SelectedIndexChanged;
             }
         }
     }

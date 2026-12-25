@@ -9,43 +9,35 @@ namespace TSMapEditor.UI.Controls;
 
 public class TileSetListBox : XNAListBox
 {
-    public TileSetListBox(WindowManager windowManager, int tileSetCount) : base(windowManager)
+    public TileSetListBox(WindowManager windowManager) : base(windowManager)
     {
-        tileSetIsFavourite = new bool[tileSetCount];
         favouriteTileSetTexture = AssetLoader.LoadUITexture("star.png");
     }
 
-    private readonly bool[] tileSetIsFavourite;
-
     private readonly TextureReference favouriteTileSetTexture;
 
-    public bool IsTileSetFavourite(TileSet tileSet) => tileSetIsFavourite[tileSet.Index];
+    public bool IsFavourite(TileSetGroup tileSetGroup) => UserSettings.Instance.PinnedTileSets.Contains(tileSetGroup.Name);
 
-    public void SetTileSetAsFavourite(TileSet tileSet)
+    public void SetAsFavourite(TileSetGroup tileSetGroup)
     {
-        if (!IsTileSetFavourite(tileSet))
+        if (!IsFavourite(tileSetGroup))
         {
-            tileSetIsFavourite[tileSet.Index] = true;
-            UserSettings.Instance.PinnedTileSets.Add(tileSet.SetName);
+            UserSettings.Instance.PinnedTileSets.Add(tileSetGroup.Name);
             _ = UserSettings.Instance.SaveSettingsAsync();
         }
     }
 
-    public void ClearFavouriteStatus(TileSet tileSet)
+    public void ClearFavouriteStatus(TileSetGroup tileSetGroup)
     {
-        if (IsTileSetFavourite(tileSet))
+        if (IsFavourite(tileSetGroup))
         {
-            tileSetIsFavourite[tileSet.Index] = false;
-            UserSettings.Instance.PinnedTileSets.Remove(tileSet.SetName);
+            UserSettings.Instance.PinnedTileSets.Remove(tileSetGroup.Name);
             _ = UserSettings.Instance.SaveSettingsAsync();
         }
     }
 
     public void ClearAllFavourites()
     {
-        for (int i = 0; i < tileSetIsFavourite.Length; i++)
-            tileSetIsFavourite[i] = false;
-
         UserSettings.Instance.PinnedTileSets.ClearAll();
         _ = UserSettings.Instance.SaveSettingsAsync();
     }
@@ -53,9 +45,9 @@ public class TileSetListBox : XNAListBox
     protected override void DrawListBoxItem(int index, int y)
     {
         base.DrawListBoxItem(index, y);
-        var tileSet = (TileSet)Items[index].Tag;
+        var tileSetGroup = (TileSetGroup)Items[index].Tag;
 
-        if (!IsTileSetFavourite(tileSet))
+        if (!IsFavourite(tileSetGroup))
             return;
 
         int lineWidth = Width - 2 - (EnableScrollbar && ScrollBar.IsDrawn() ? ScrollBar.Width : 0);

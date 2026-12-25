@@ -88,10 +88,18 @@ public class Theater : INIDefineable
     public List<string> GreenConnectToTileSets { get; set; }
 
     private readonly List<(string GroundTileSetIndex, string RampTileSetIndex)> morphableGroundValues = new();
+    private readonly List<string> tileSetGroupValues = new();
 
     public TheaterIceTileSets IceTileSetInfo { get; private set; }
 
     public List<TileSet> TileSets = new List<TileSet>();
+
+    /// <summary>
+    /// Tile sets that the user interface should list together.
+    /// Tile sets that don't belong to any group are not included.
+    /// </summary>
+    public List<TileSetGroup> TileSetGroups = new List<TileSetGroup>();
+
     public List<LATGround> LATGrounds = new List<LATGround>();
     public TileSet RampTileSet { get; set; }
 
@@ -127,6 +135,19 @@ public class Theater : INIDefineable
         {
             morphableGroundValues.Add((iniSection.GetStringValue($"MorphableGround{i}Tile", string.Empty),
                 iniSection.GetStringValue($"MorphableGround{i}Ramps", string.Empty)));
+        }
+
+        // The numbers only need to be unique, so that groups can be removed without renumbering the rest
+        tileSetGroupValues.Clear();
+        foreach (var kvp in iniSection.Keys)
+        {
+            const string tileSetGroupKeyPrefix = "TileGroup";
+
+            if (kvp.Key.StartsWith(tileSetGroupKeyPrefix, StringComparison.Ordinal) &&
+                int.TryParse(kvp.Key.AsSpan(tileSetGroupKeyPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out _))
+            {
+                tileSetGroupValues.Add(kvp.Value);
+            }
         }
     }
 
@@ -185,6 +206,9 @@ public class Theater : INIDefineable
         WoodBridgeTileSet = GetTileSetFromKey(theaterIni, "WoodBridgeSet", true); // Wood bridges are optional as they do not exist in TS
 
         InitGroundRampSets();
+
+        TileSetGroups.Clear();
+        TileSetGroups.AddRange(tileSetGroupValues.Select(value => TileSetGroup.FromString(value, this)));
     }
 
     private void InitGroundRampSets()

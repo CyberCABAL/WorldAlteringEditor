@@ -15,6 +15,11 @@ public class EditorListBoxSearchTextBox : EditorSuggestionTextBox
 
     public string SearchText => Text == Suggestion ? string.Empty : Text.Trim();
 
+    /// <summary>
+    /// Determines whether a list box item matches the search text.
+    /// </summary>
+    public Func<XNAListBoxItem, string, bool> ItemMatches { get; set; } = (item, text) => item.Text.Contains(text, StringComparison.OrdinalIgnoreCase);
+
     private void EditorListBoxSearchTextBox_TextChanged(object sender, EventArgs e)
     {
         if (ListBox == null)
@@ -39,7 +44,7 @@ public class EditorListBoxSearchTextBox : EditorSuggestionTextBox
             for (int i = 0; i < ListBox.Items.Count; i++)
             {
                 var item = ListBox.Items[i];
-                item.Visible = item.Text.Contains(searchText, StringComparison.OrdinalIgnoreCase);
+                item.Visible = ItemMatches(item, searchText);
 
                 if (item.Visible && ListBox.SelectedIndex == -1)
                     ListBox.SelectedIndex = i;

@@ -213,8 +213,19 @@ public sealed class QuickSearchWindow : INItializableWindow
         }
 
         string tileSetLabel = Translate(this, "TileSet", "Tile Set");
-        foreach (var tileSet in tileSelector.TileSets)
-            yield return new QuickSearchResult(tileSet.TranslatedName, tileSetLabel, tileSetColor, () => tileSelector.SelectTileSet(tileSet));
+        foreach (var tileSetGroup in tileSelector.TileSetGroups)
+            yield return new QuickSearchResult(tileSetGroup.TranslatedName, tileSetLabel, tileSetColor, () => tileSelector.SelectTileSetGroup(tileSetGroup));
+
+        // Tile sets that are listed under the name of a group can also be found by their own name
+        var groupedTileSets = tileSelector.TileSetGroups.SelectMany(group => group.Members.Select(member => (Group: group, member.TileSet)))
+            .Where(entry => entry.Group.TranslatedName != entry.TileSet.TranslatedName)
+            .DistinctBy(entry => entry.TileSet);
+
+        foreach (var (tileSetGroup, tileSet) in groupedTileSets)
+        {
+            yield return new QuickSearchResult(tileSet.TranslatedName, tileSetLabel, tileSetColor,
+                () => tileSelector.SelectTileSetGroup(tileSetGroup, tileSet));
+        }
 
         string tileTypeLabel = Translate(this, "ConnectedTileType", "Connected Tile Type");
         foreach (var type in map.EditorConfig.ConnectedTileTypes.Where(t => t.IsValidForTheater(map.TheaterName)))

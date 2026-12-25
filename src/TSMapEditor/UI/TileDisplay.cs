@@ -33,6 +33,21 @@ class TileDisplayTile
     public MGTileImage TileImageToPlace { get; set; }
 }
 
+/// <summary>
+/// The name of a tile set, displayed above the first tile of the set.
+/// </summary>
+class TileDisplayLabel
+{
+    public TileDisplayLabel(Point location, TileSet tileSet)
+    {
+        Location = location;
+        TileSet = tileSet;
+    }
+
+    public Point Location { get; }
+    public TileSet TileSet { get; }
+}
+
 public class TileDisplay : XNAPanel
 {
     private const int TILE_PADDING = 3;
@@ -68,9 +83,10 @@ public class TileDisplay : XNAPanel
     private readonly Map map;
     private readonly TheaterGraphics theaterGraphics;
 
-    public TileSet TileSet { get; private set; }
+    public TileSetGroup TileSetGroup { get; private set; }
 
     private List<TileDisplayTile> tilesInView = new List<TileDisplayTile>();
+    private List<TileDisplayLabel> labels = new List<TileDisplayLabel>();
 
     private double _viewY = 0;
     private double ViewY
@@ -173,77 +189,115 @@ public class TileDisplay : XNAPanel
         RefreshGraphics();
     }
 
-    public void SetTileSet(TileSet tileSet)
+    public void SetTileSetGroup(TileSetGroup tileSetGroup)
     {
         ViewY = 0;
-        this.TileSet = tileSet;
+        TileSetGroup = tileSetGroup;
         RefreshGraphics();
+    }
+
+    /// <summary>
+    /// Scrolls the view to the first tile of a tile set in the current group.
+    /// </summary>
+    public void ScrollToTileSet(TileSet tileSet)
+    {
+        var label = labels.Find(l => l.TileSet == tileSet);
+        if (label != null)
+            ViewY = Constants.UIEmptyTopSpace - label.Location.Y;
     }
 
     private void RefreshGraphics()
     {
         ViewY = 0;
         tilesInView.Clear();
+        labels.Clear();
 
-        if (TileSet == null)
+        if (TileSetGroup == null)
             return;
+
+        // The name of a lone tile set is already visible in the list of tile sets
+        bool showLabels = TileSetGroup.Members.Count > 1;
+        int labelHeight = (int)Renderer.GetTextDimensions("Tj", Constants.UIDefaultFont).Y + TILE_PADDING;
 
         var tilesOnCurrentLine = new List<TileDisplayTile>();
         int usableWidth = Width - (Constants.UIEmptySideSpace * 2);
         int y = Constants.UIEmptyTopSpace;
         int x = Constants.UIEmptySideSpace;
         int currentLineHeight = 0;
+        int currentLineLabelHeight = 0;
 
-        for (int i = 0; i < TileSet.TilesInSet; i++)
+        foreach (TileSetGroupMember member in TileSetGroup.Members)
         {
-            int tileIndex = TileSet.StartTileIndex + i;
-            if (tileIndex > theaterGraphics.TileCount)
-                break;
+            TileSet tileSet = member.TileSet;
+            bool isLabeled = showLabels;
+            int labelRight = 0;
 
-            MGTileImage tileImageToPlace = theaterGraphics.GetTileGraphics(tileIndex);
-            MGTileImage tileImageToDisplay = editorState.IsMarbleMadness ? theaterGraphics.GetMarbleMadnessTileGraphics(tileIndex) : tileImageToPlace;
-
-            if (tileImageToDisplay == null)
-                break;
-
-            int width = tileImageToDisplay.GetWidth(out int minX);
-            int height = tileImageToDisplay.GetHeight();
-            int yOffset = tileImageToDisplay.GetYOffset();
-
-            if (x + width > usableWidth)
+            foreach (int tileIndexInTileSet in member.TileIndices)
             {
-                // Start a new line of tile graphics
+                int tileIndex = tileSet.StartTileIndex + tileIndexInTileSet;
+                if (tileIndex > theaterGraphics.TileCount)
+                    break;
 
-                x = Constants.UIEmptySideSpace;
-                y += currentLineHeight + TILE_PADDING;
-                CenterLine(tilesOnCurrentLine, currentLineHeight);
-                currentLineHeight = 0;
-                tilesOnCurrentLine.Clear();
+                MGTileImage tileImageToPlace = theaterGraphics.GetTileGraphics(tileIndex);
+                MGTileImage tileImageToDisplay = editorState.IsMarbleMadness ? theaterGraphics.GetMarbleMadnessTileGraphics(tileIndex) : tileImageToPlace;
+
+                if (tileImageToDisplay == null)
+                    break;
+
+                int width = tileImageToDisplay.GetWidth(out int minX);
+                int height = tileImageToDisplay.GetHeight();
+                int yOffset = tileImageToDisplay.GetYOffset();
+
+                int labelWidth = isLabeled ? (int)Renderer.GetTextDimensions(tileSet.TranslatedName, Constants.UIDefaultFont).X : 0;
+
+                if (x + Math.Max(width, labelWidth) > usableWidth)
+                {
+                    // Start a new line of tile graphics
+
+                    x = Constants.UIEmptySideSpace;
+                    y += currentLineLabelHeight + currentLineHeight + TILE_PADDING;
+                    FinishLine(tilesOnCurrentLine, currentLineHeight, currentLineLabelHeight);
+                    currentLineHeight = 0;
+                    currentLineLabelHeight = 0;
+                    labelRight = 0;
+                    tilesOnCurrentLine.Clear();
+                }
+
+                if (isLabeled)
+                {
+                    labels.Add(new TileDisplayLabel(new Point(x, y), tileSet));
+                    labelRight = x + labelWidth;
+                    currentLineLabelHeight = labelHeight;
+                    isLabeled = false;
+                }
+
+                if (minX > 0)
+                    minX = 0;
+
+                var tileDisplayTile = new TileDisplayTile(new Point(x, y), new Point(-minX, yOffset), new Point(width, height), tileImageToDisplay, tileImageToPlace);
+                tilesInView.Add(tileDisplayTile);
+
+                if (height > currentLineHeight)
+                    currentLineHeight = height;
+                x += width + TILE_PADDING;
+                tilesOnCurrentLine.Add(tileDisplayTile);
             }
 
-            if (minX > 0)
-                minX = 0;
-
-            var tileDisplayTile = new TileDisplayTile(new Point(x, y), new Point(-minX, yOffset), new Point(width, height), tileImageToDisplay, tileImageToPlace);
-            tilesInView.Add(tileDisplayTile);
-
-            if (height > currentLineHeight)
-                currentLineHeight = height;
-            x += width + TILE_PADDING;
-            tilesOnCurrentLine.Add(tileDisplayTile);
+            // Separate the tile set from the next one, and don't let their names overlap
+            x = Math.Max(x, labelRight) + Constants.UIEmptySideSpace;
         }
 
-        CenterLine(tilesOnCurrentLine, currentLineHeight);
+        FinishLine(tilesOnCurrentLine, currentLineHeight, currentLineLabelHeight);
     }
 
     /// <summary>
-    /// Centers all tiles vertically relative to each other.
+    /// Centers all tiles vertically relative to each other, below the labels of the line.
     /// </summary>
-    private void CenterLine(List<TileDisplayTile> line, int lineHeight)
+    private void FinishLine(List<TileDisplayTile> line, int lineHeight, int labelHeight)
     {
         foreach (var tile in line)
         {
-            tile.Location = new Point(tile.Location.X, tile.Location.Y + (lineHeight - tile.TileImageToDisplay.GetHeight()) / 2);
+            tile.Location = new Point(tile.Location.X, tile.Location.Y + labelHeight + (lineHeight - tile.TileImageToDisplay.GetHeight()) / 2);
         }
     }
 
@@ -311,6 +365,12 @@ public class TileDisplay : XNAPanel
         {
             var rectangle = new Rectangle(tile.Location.X, tile.Location.Y + (int)ViewY, tile.Size.X, tile.Size.Y);
             FillRectangle(rectangle, Color.Black);
+        }
+
+        foreach (var label in labels)
+        {
+            DrawStringWithShadow(label.TileSet.TranslatedName, Constants.UIDefaultFont,
+                new Vector2(label.Location.X, label.Location.Y + (int)ViewY), label.TileSet.Color ?? UISettings.ActiveSettings.AltColor);
         }
 
         SetTileRenderSettings();

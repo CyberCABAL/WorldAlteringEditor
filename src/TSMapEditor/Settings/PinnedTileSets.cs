@@ -1,5 +1,4 @@
 ﻿using Rampastring.Tools;
-using System;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -30,6 +29,8 @@ namespace TSMapEditor.Settings
             entries.Remove(tileSetName);
         }
 
+        public bool Contains(string tileSetName) => entries.Contains(tileSetName);
+
         public void ClearAll() => entries.Clear();
 
         public void WriteToIniFile(IniFile iniFile)
@@ -59,12 +60,6 @@ namespace TSMapEditor.Settings
                 if (!string.IsNullOrWhiteSpace(path))
                     entries.Add(path);
             }
-        }
-
-        public void DoForAllEntries(Action<string> action)
-        {
-            foreach (string entry in entries)
-                action(entry);
         }
     }
 }
