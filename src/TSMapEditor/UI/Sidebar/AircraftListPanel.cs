@@ -14,8 +14,8 @@ namespace TSMapEditor.UI.Sidebar;
 public class AircraftListPanel : ObjectListPanel
 {
     public AircraftListPanel(WindowManager windowManager, EditorState editorState,
-        Map map, TheaterGraphics theaterGraphics, ICursorActionTarget cursorActionTarget)
-        : base(windowManager, editorState, map, theaterGraphics)
+        Map map, TheaterGraphics theaterGraphics, ICursorActionTarget cursorActionTarget, TechnoPaintingActions paintingActions)
+        : base(windowManager, editorState, map, theaterGraphics, paintingActions)
     {
         aircraftPlacementAction = new AircraftPlacementAction(cursorActionTarget, Keyboard);
         aircraftPlacementAction.ActionExited += AircraftPlacementAction_ActionExited;

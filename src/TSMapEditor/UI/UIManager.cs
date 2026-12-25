@@ -89,7 +89,6 @@ class UIManager : XNAControl, IWindowParentControl
     private TileInfoDisplay tileInfoDisplay;
 
     private PlaceTerrainCursorAction placeTerrainCursorAction;
-    private ChangeTechnoOwnerAction changeTechnoOwnerAction;
     private PlaceWaypointCursorAction placeWaypointCursorAction;
     private OverlayPlacementAction overlayPlacementAction;
     private CopyRectangularTerrainCursorAction copyRectangularTerrainCursorAction;
@@ -137,9 +136,6 @@ class UIManager : XNAControl, IWindowParentControl
 
         placeTerrainCursorAction = new PlaceTerrainCursorAction(mapUI);
         placeWaypointCursorAction = new PlaceWaypointCursorAction(mapUI);
-        changeTechnoOwnerAction = new ChangeTechnoOwnerAction(mapUI);
-        editorState.ObjectOwnerChanged += (s, e) => editorState.CursorAction = changeTechnoOwnerAction;
-
         overlayPlacementAction = new OverlayPlacementAction(mapUI);
 
         editorSidebar = new EditorSidebar(WindowManager, editorState, map, theaterGraphics, mapUI, overlayPlacementAction);

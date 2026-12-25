@@ -14,7 +14,7 @@ namespace TSMapEditor.UI.Sidebar;
 /// </summary>
 public class UnitListPanel : ObjectListPanel
 {
-    public UnitListPanel(WindowManager windowManager, EditorState editorState, Map map, TheaterGraphics theaterGraphics, ICursorActionTarget cursorActionTarget, bool isNaval) : base(windowManager, editorState, map, theaterGraphics)
+    public UnitListPanel(WindowManager windowManager, EditorState editorState, Map map, TheaterGraphics theaterGraphics, ICursorActionTarget cursorActionTarget, TechnoPaintingActions paintingActions, bool isNaval) : base(windowManager, editorState, map, theaterGraphics, paintingActions)
     {
         unitPlacementAction = new UnitPlacementAction(cursorActionTarget, Keyboard);
         unitPlacementAction.ActionExited += UnitPlacementAction_ActionExited;

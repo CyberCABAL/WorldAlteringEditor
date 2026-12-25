@@ -77,23 +77,25 @@ public class EditorSidebar : EditorWindow
         AddChild(lbSelection);
         lbSelection.EnableScrollbar = false;
 
-        var buildingListPanel = new BuildingListPanel(WindowManager, editorState, map, theaterGraphics, cursorActionTarget);
+        var paintingActions = new TechnoPaintingActions(cursorActionTarget);
+
+        var buildingListPanel = new BuildingListPanel(WindowManager, editorState, map, theaterGraphics, cursorActionTarget, paintingActions);
         buildingListPanel.Name = nameof(buildingListPanel);
         InitPanel(buildingListPanel);
 
-        var infantryListPanel = new InfantryListPanel(WindowManager, editorState, map, theaterGraphics, cursorActionTarget);
+        var infantryListPanel = new InfantryListPanel(WindowManager, editorState, map, theaterGraphics, cursorActionTarget, paintingActions);
         infantryListPanel.Name = nameof(infantryListPanel);
         InitPanel(infantryListPanel);
 
-        var unitListPanel = new UnitListPanel(WindowManager, editorState, map, theaterGraphics, cursorActionTarget, false);
+        var unitListPanel = new UnitListPanel(WindowManager, editorState, map, theaterGraphics, cursorActionTarget, paintingActions, false);
         unitListPanel.Name = nameof(unitListPanel);
         InitPanel(unitListPanel);
 
-        var aircraftListPanel = new AircraftListPanel(WindowManager, editorState, map, theaterGraphics, cursorActionTarget);
+        var aircraftListPanel = new AircraftListPanel(WindowManager, editorState, map, theaterGraphics, cursorActionTarget, paintingActions);
         aircraftListPanel.Name = nameof(aircraftListPanel);
         InitPanel(aircraftListPanel);
 
-        var navalUnitListPanel = new UnitListPanel(WindowManager, editorState, map, theaterGraphics, cursorActionTarget, true);
+        var navalUnitListPanel = new UnitListPanel(WindowManager, editorState, map, theaterGraphics, cursorActionTarget, paintingActions, true);
         navalUnitListPanel.Name = nameof(navalUnitListPanel);
         InitPanel(navalUnitListPanel);
 

@@ -11,6 +11,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using TSMapEditor.Rendering;
+using TSMapEditor.UI.Controls;
+using TSMapEditor.UI.CursorActions;
 
 namespace TSMapEditor.UI.Sidebar;
 
@@ -35,11 +37,13 @@ public abstract class ObjectListPanel : XNAPanel, ISidebarObjectPanel
         }
     }
 
-    public ObjectListPanel(WindowManager windowManager, EditorState editorState, Map map, TheaterGraphics theaterGraphics) : base(windowManager)
+    public ObjectListPanel(WindowManager windowManager, EditorState editorState, Map map, TheaterGraphics theaterGraphics,
+        TechnoPaintingActions paintingActions) : base(windowManager)
     {
         EditorState = editorState;
         Map = map;
         TheaterGraphics = theaterGraphics;
+        this.paintingActions = paintingActions;
     }
 
     protected EditorState EditorState { get; }
@@ -49,7 +53,16 @@ public abstract class ObjectListPanel : XNAPanel, ISidebarObjectPanel
     public XNASuggestionTextBox SearchBox { get; private set; }
     public TreeView ObjectTreeView { get; private set; }
 
+    private const int ColorSwatchWidth = 30;
+
+    private readonly TechnoPaintingActions paintingActions;
+
     private XNADropDown ddOwner;
+    private XNACheckBox chkPaintOwner;
+    private EditorTextBox tbColor;
+    private ColorSwatchPanel colorSwatch;
+    private XNACheckBox chkPaintColor;
+    private ColorInput colorInput;
 
     public override void Initialize()
     {
@@ -60,18 +73,53 @@ public abstract class ObjectListPanel : XNAPanel, ISidebarObjectPanel
         lblOwner.Text = Translate(this, "Owner", "Owner:");
         AddChild(lblOwner);
 
+        var lblColor = new XNALabel(WindowManager);
+        lblColor.Name = nameof(lblColor);
+        lblColor.X = lblOwner.X;
+        lblColor.Text = Translate(this, "Color", "Color:");
+        AddChild(lblColor);
+
+        int inputX = Math.Max(lblOwner.Right, lblColor.Right) + Constants.UIHorizontalSpacing;
+
         ddOwner = new XNADropDown(WindowManager);
         ddOwner.Name = nameof(ddOwner);
-        ddOwner.X = lblOwner.Right + Constants.UIHorizontalSpacing;
+        ddOwner.X = inputX;
         ddOwner.Y = lblOwner.Y - 1;
-        ddOwner.Width = Width - Constants.UIEmptySideSpace - ddOwner.X;
         AddChild(ddOwner);
         ddOwner.SelectedIndexChanged += DdOwner_SelectedIndexChanged;
+
+        tbColor = new EditorTextBox(WindowManager);
+        tbColor.Name = nameof(tbColor);
+        tbColor.X = inputX;
+        tbColor.Y = ddOwner.Bottom + Constants.UIVerticalSpacing;
+        tbColor.MaximumTextLength = 13;
+        AddChild(tbColor);
+        lblColor.Y = tbColor.Y + 1;
+
+        colorSwatch = new ColorSwatchPanel(WindowManager);
+        colorSwatch.Name = nameof(colorSwatch);
+        colorSwatch.Y = tbColor.Y;
+        colorSwatch.Width = ColorSwatchWidth;
+        colorSwatch.Height = tbColor.Height;
+        AddChild(colorSwatch);
+
+        chkPaintOwner = AddPaintCheckBox(nameof(chkPaintOwner), ddOwner, paintingActions.ChangeOwner,
+            Translate(this, "PaintOwner.ToolTip", "Click on objects on the map to give them to the selected owner"));
+        chkPaintColor = AddPaintCheckBox(nameof(chkPaintColor), tbColor, paintingActions.ChangeRemapColor,
+            Translate(this, "PaintColor.ToolTip", "Click on objects on the map to give them the selected color\r\n\r\nLeave the color empty to remove custom colors"));
+
+        // The text box only draws the text that fits its width at the time the text is set
+        RefreshInputWidths();
+
+        colorInput = new ColorInput(tbColor, colorSwatch);
+        colorInput.Changed += ColorInput_Changed;
+        colorInput.SetColor(paintingActions.ChangeRemapColor.RemapColor);
+        paintingActions.ChangeRemapColor.RemapColorChanged += ChangeRemapColor_RemapColorChanged;
 
         SearchBox = new XNASuggestionTextBox(WindowManager);
         SearchBox.Name = nameof(SearchBox);
         SearchBox.X = Constants.UIEmptySideSpace;
-        SearchBox.Y = ddOwner.Bottom + Constants.UIEmptyTopSpace;
+        SearchBox.Y = tbColor.Bottom + Constants.UIEmptyTopSpace;
         SearchBox.Width = Width - Constants.UIEmptySideSpace * 2;
         SearchBox.Height = Constants.UITextBoxHeight;
         SearchBox.Suggestion = Translate(this, "SearchObject", "Search object... (CTRL + F)");
@@ -86,6 +134,7 @@ public abstract class ObjectListPanel : XNAPanel, ISidebarObjectPanel
 
         ObjectTreeView.SelectedItemChanged += ObjectTreeView_SelectedItemChanged;
         EditorState.ObjectOwnerChanged += EditorState_ObjectOwnerChanged;
+        EditorState.CursorActionChanged += EditorState_CursorActionChanged;
 
         base.Initialize();
 
@@ -105,9 +154,9 @@ public abstract class ObjectListPanel : XNAPanel, ISidebarObjectPanel
 
     protected override void OnClientRectangleUpdated()
     {
-        if (ddOwner != null)
+        if (chkPaintColor != null)
         {
-            ddOwner.Width = Width - Constants.UIEmptySideSpace - ddOwner.X;
+            RefreshInputWidths();
         }
 
         if (SearchBox != null)
@@ -328,9 +377,63 @@ public abstract class ObjectListPanel : XNAPanel, ISidebarObjectPanel
     private void RefreshPanelSize()
     {
         Width = Parent.Width;
-        ddOwner.Width = Width - Constants.UIEmptySideSpace - ddOwner.X;
+        RefreshInputWidths();
         SearchBox.Width = Width - Constants.UIEmptySideSpace * 2;
         ObjectTreeView.Width = Width;
+    }
+
+    private XNACheckBox AddPaintCheckBox(string name, XNAControl inputControl, CursorAction paintingAction, string toolTipText)
+    {
+        var checkBox = new XNACheckBox(WindowManager);
+        checkBox.Name = name;
+        checkBox.Text = Translate(this, "Paint", "Paint");
+        AddChild(checkBox);
+        checkBox.Y = inputControl.Y + (inputControl.Height - checkBox.Height) / 2;
+        checkBox.CheckedChanged += (s, e) =>
+        {
+            if (checkBox.Checked)
+                EditorState.CursorAction = paintingAction;
+            else if (EditorState.CursorAction == paintingAction)
+                EditorState.CursorAction = null;
+        };
+
+        _ = new ToolTip(WindowManager, checkBox) { Text = toolTipText };
+
+        return checkBox;
+    }
+
+    /// <summary>
+    /// Fits the owner and color inputs between their labels and their check boxes.
+    /// </summary>
+    private void RefreshInputWidths()
+    {
+        chkPaintOwner.X = Width - Constants.UIEmptySideSpace - chkPaintOwner.Width;
+        chkPaintColor.X = Width - Constants.UIEmptySideSpace - chkPaintColor.Width;
+        ddOwner.Width = chkPaintOwner.X - Constants.UIHorizontalSpacing - ddOwner.X;
+        colorSwatch.X = chkPaintColor.X - Constants.UIHorizontalSpacing - colorSwatch.Width;
+        tbColor.Width = colorSwatch.X - tbColor.X;
+    }
+
+    private void EditorState_CursorActionChanged(object sender, EventArgs e)
+    {
+        chkPaintOwner.Checked = EditorState.CursorAction == paintingActions.ChangeOwner;
+        chkPaintColor.Checked = EditorState.CursorAction == paintingActions.ChangeRemapColor;
+    }
+
+    private void ColorInput_Changed(object sender, EventArgs e)
+    {
+        if (!colorInput.TryGetColor(out Color? color))
+            return;
+
+        colorSwatch.SwatchColor = color ?? Color.Transparent;
+        paintingActions.ChangeRemapColor.RemapColor = color;
+    }
+
+    private void ChangeRemapColor_RemapColorChanged(object sender, EventArgs e)
+    {
+        // Leave the text alone while the user is typing in this panel
+        if (!colorInput.TryGetColor(out Color? color) || color != paintingActions.ChangeRemapColor.RemapColor)
+            colorInput.SetColor(paintingActions.ChangeRemapColor.RemapColor);
     }
 
     private void DdOwner_SelectedIndexChanged(object sender, EventArgs e)

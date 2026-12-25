@@ -12,8 +12,8 @@ namespace TSMapEditor.UI.Sidebar;
 public class BuildingListPanel : ObjectListPanel
 {
     public BuildingListPanel(WindowManager windowManager, EditorState editorState,
-        Map map, TheaterGraphics theaterGraphics, ICursorActionTarget cursorActionTarget) : 
-        base(windowManager, editorState, map, theaterGraphics)
+        Map map, TheaterGraphics theaterGraphics, ICursorActionTarget cursorActionTarget, TechnoPaintingActions paintingActions) : 
+        base(windowManager, editorState, map, theaterGraphics, paintingActions)
     {
         buildingPlacementAction = new BuildingPlacementAction(cursorActionTarget, Keyboard);
         buildingPlacementAction.ActionExited += BuildingPlacementAction_ActionExited;
