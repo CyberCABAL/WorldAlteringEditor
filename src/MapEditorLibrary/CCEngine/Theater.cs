@@ -278,8 +278,14 @@ public class Theater : INIDefineable
 
         List<int> indices = new List<int>();
 
-        if ((connectedTileSetIndices == null || !connectedTileSetIndices.Any()) && !string.IsNullOrEmpty(connectToKey))
-            connectedTileSetIndices = theaterIni.GetStringValue(GENERAL_SECTION, connectToKey, string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries);
+        // The theater INI takes priority over the editor's own config, as the game might read the same key
+        if (!string.IsNullOrEmpty(connectToKey))
+        {
+            string connectToValue = theaterIni.GetStringValue(GENERAL_SECTION, connectToKey, string.Empty);
+
+            if (!string.IsNullOrWhiteSpace(connectToValue))
+                connectedTileSetIndices = connectToValue.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        }
 
         if (connectedTileSetIndices != null)
         {
