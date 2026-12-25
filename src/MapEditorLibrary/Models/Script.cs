@@ -48,7 +48,8 @@ public class Script : IIDContainer
     private string _editorColor;
     /// <summary>
     /// Editor-only. The color of the script in the UI.
-    /// If null, the script should be displayed with the default UI text color.
+    /// If null, the script has no color of its own. Use <see cref="Map.GetScriptUIColor(Script)"/>
+    /// to get the color that the script should be displayed with.
     /// </summary>
     public string EditorColor
     {

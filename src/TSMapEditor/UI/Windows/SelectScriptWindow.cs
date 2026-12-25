@@ -69,7 +69,7 @@ public class SelectScriptWindow : SelectObjectWindow<Script>
             {
                 Text = $"{script.Name} ({script.ININame})",
                 Tag = script,
-                TextColor = script.EditorColor == null ? lbObjectList.DefaultItemColor : script.XNAColor
+                TextColor = map.GetScriptUIColor(script) ?? lbObjectList.DefaultItemColor
             });
 
             if (script == SelectedObject)

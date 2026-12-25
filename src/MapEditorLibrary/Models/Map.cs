@@ -904,6 +904,34 @@ public class Map : IMap
         LoadedINI.RemoveSection(script.ININame);
     }
 
+    /// <summary>
+    /// Returns the color that a script should be displayed with in the UI.
+    /// A color that the user has picked for the script takes priority. Otherwise, if all
+    /// TeamTypes that use the script belong to the same house, returns the color of that house.
+    /// Returns null if the script should be displayed with the default UI text color.
+    /// </summary>
+    public Color? GetScriptUIColor(Script script)
+    {
+        if (script.EditorColor != null)
+            return script.XNAColor;
+
+        // Scripts are matched by their INI name, because global TeamTypes
+        // refer to the global version of a script that the map has overridden.
+        var users = TeamTypes.Where(tt => tt.Script?.ININame == script.ININame)
+            .Concat(Rules.TeamTypes.Where(tt => tt.Script?.ININame == script.ININame && !TeamTypes.Exists(local => local.ININame == tt.ININame)));
+
+        HouseType houseType = null;
+        foreach (var teamType in users)
+        {
+            if (teamType.HouseType == null || (houseType != null && houseType.ININame != teamType.HouseType.ININame))
+                return null;
+
+            houseType = teamType.HouseType;
+        }
+
+        return houseType == null ? null : Helpers.GetHouseTypeUITextColor(houseType);
+    }
+
     public void AddTeamType(TeamType teamType)
     {
         TeamTypes.Add(teamType);

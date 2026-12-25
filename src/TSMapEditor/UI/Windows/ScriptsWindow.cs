@@ -254,7 +254,7 @@ public class ScriptsWindow : INItializableWindow, IOpenable
         lblActionDescriptionValue = FindChild<XNALabel>(nameof(lblActionDescriptionValue));
         ddScriptColor = FindChild<XNADropDown>(nameof(ddScriptColor));
 
-        ddScriptColor.AddItem(Translate(this, "None", "None"));
+        ddScriptColor.AddItem(Translate(this, "HouseColor", "House Color"));
         UIHelpers.AddColorOptionsToDropDown(Script.SupportedColors, ddScriptColor);
 
         tbFilter.TextChanged += TbFilter_TextChanged;
@@ -660,16 +660,11 @@ public class ScriptsWindow : INItializableWindow, IOpenable
 
     private void DdScriptColor_SelectedIndexChanged(object sender, EventArgs e)
     {
-        if (ddScriptColor.SelectedIndex < 1)
-        {
-            editedScript.EditorColor = null;
-            lbScriptTypes.SelectedItem.TextColor = lbScriptTypes.DefaultItemColor;
-            return;
-        }
-
-        editedScript.EditorColor = (string)ddScriptColor.SelectedItem.Tag;
-        lbScriptTypes.SelectedItem.TextColor = ddScriptColor.SelectedItem.TextColor.Value;
+        editedScript.EditorColor = ddScriptColor.SelectedIndex < 1 ? null : (string)ddScriptColor.SelectedItem.Tag;
+        lbScriptTypes.SelectedItem.TextColor = GetScriptColor(editedScript);
     }
+
+    private Color GetScriptColor(Script script) => map.GetScriptUIColor(script) ?? lbScriptTypes.DefaultItemColor;
 
     private void TbParameterValue_TextChanged(object sender, EventArgs e)
     {
@@ -1111,13 +1106,13 @@ public class ScriptsWindow : INItializableWindow, IOpenable
         switch (ScriptSortMode)
         {
             case ScriptSortMode.Color:
-                sortedScripts = sortedScripts.OrderBy(script => script.EditorColor).ThenBy(script => script.ININame);
+                sortedScripts = sortedScripts.OrderBy(script => GetScriptColor(script).ToString()).ThenBy(script => script.ININame);
                 break;
             case ScriptSortMode.Name:
                 sortedScripts = sortedScripts.OrderBy(script => script.Name).ThenBy(script => script.ININame);
                 break;
             case ScriptSortMode.ColorThenName:
-                sortedScripts = sortedScripts.OrderBy(script => script.EditorColor).ThenBy(script => script.Name);
+                sortedScripts = sortedScripts.OrderBy(script => GetScriptColor(script).ToString()).ThenBy(script => script.Name);
                 break;
             case ScriptSortMode.ID:
             default:
@@ -1130,7 +1125,7 @@ public class ScriptsWindow : INItializableWindow, IOpenable
             lbScriptTypes.AddItem(new XNAListBoxItem() { 
                 Text = script.Name,
                 Tag = script,
-                TextColor = script.EditorColor == null ? lbScriptTypes.DefaultItemColor : script.XNAColor
+                TextColor = GetScriptColor(script)
             });
         }
 
