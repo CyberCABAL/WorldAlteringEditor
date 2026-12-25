@@ -1,5 +1,6 @@
 ﻿using MapEditorLibrary;
 using MapEditorLibrary.Models;
+using MapEditorLibrary.Mutations.Classes;
 using Microsoft.Xna.Framework;
 using Rampastring.XNAUI;
 using System;
@@ -15,10 +16,11 @@ namespace TSMapEditor.UI;
 /// </summary>
 public class RemapColorEditor
 {
-    public RemapColorEditor(EditorTextBox textBox, ColorSwatchPanel swatch)
+    public RemapColorEditor(EditorTextBox textBox, ColorSwatchPanel swatch, ICursorActionTarget cursorActionTarget)
     {
         this.textBox = textBox;
         this.swatch = swatch;
+        this.cursorActionTarget = cursorActionTarget;
 
         textBox.TextChanged += (s, e) => RefreshSwatch();
         swatch.LeftClick += Swatch_LeftClick;
@@ -26,6 +28,7 @@ public class RemapColorEditor
 
     private readonly EditorTextBox textBox;
     private readonly ColorSwatchPanel swatch;
+    private readonly ICursorActionTarget cursorActionTarget;
 
     private TechnoBase techno;
 
@@ -36,12 +39,13 @@ public class RemapColorEditor
     }
 
     /// <summary>
-    /// Applies the color to the object. An invalid value leaves the object's color unchanged.
+    /// Applies the color to the object in a way that can be undone.
+    /// An invalid value leaves the object's color unchanged.
     /// </summary>
     public void Apply()
     {
-        if (TryGetColor(out Color? color))
-            techno.RemapColor = color;
+        if (TryGetColor(out Color? color) && color != techno.RemapColor)
+            cursorActionTarget.MutationManager.PerformMutation(new ChangeRemapColorMutation(cursorActionTarget.MutationTarget, techno, color));
     }
 
     private void SetColor(Color? color)

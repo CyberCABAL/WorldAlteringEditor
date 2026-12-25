@@ -5,23 +5,22 @@ using Rampastring.XNAUI;
 using Rampastring.XNAUI.XNAControls;
 using System;
 using System.Globalization;
-using TSMapEditor.Rendering;
 using TSMapEditor.UI.Controls;
 
 namespace TSMapEditor.UI.Windows;
 
 public class InfantryOptionsWindow : INItializableWindow
 {
-    public InfantryOptionsWindow(WindowManager windowManager, Map map, IMapView mapView) : base(windowManager)
+    public InfantryOptionsWindow(WindowManager windowManager, Map map, ICursorActionTarget cursorActionTarget) : base(windowManager)
     {
         this.map = map;
-        this.mapView = mapView;
+        this.cursorActionTarget = cursorActionTarget;
     }
 
     public event EventHandler<TagEventArgs> TagOpened;
 
     private readonly Map map;
-    private readonly IMapView mapView;
+    private readonly ICursorActionTarget cursorActionTarget;
 
     private XNALabel lblSelectedInfantryValue;
     private XNATrackbar trbStrength;
@@ -56,7 +55,7 @@ public class InfantryOptionsWindow : INItializableWindow
         chkAutocreateNoRecruitable = FindChild<XNACheckBox>(nameof(chkAutocreateNoRecruitable));
         chkAutocreateYesRecruitable = FindChild<XNACheckBox>(nameof(chkAutocreateYesRecruitable));
         attachedTagSelector = FindChild<EditorPopUpSelector>(nameof(attachedTagSelector));
-        remapColorEditor = new RemapColorEditor(FindChild<EditorTextBox>("tbRemapColor"), FindChild<ColorSwatchPanel>("remapColorSwatch"));
+        remapColorEditor = new RemapColorEditor(FindChild<EditorTextBox>("tbRemapColor"), FindChild<ColorSwatchPanel>("remapColorSwatch"), cursorActionTarget);
 
         trbStrength.ValueChanged += TrbStrength_ValueChanged;
         attachedTagSelector.LeftClick += AttachedTagSelector_LeftClick;
@@ -151,7 +150,7 @@ public class InfantryOptionsWindow : INItializableWindow
         remapColorEditor.Apply();
 
         Hide();
-        mapView.AddRefreshPoint(infantry.Position);
+        cursorActionTarget.AddRefreshPoint(infantry.Position);
     }
 }
 

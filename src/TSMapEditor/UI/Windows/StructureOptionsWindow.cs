@@ -64,7 +64,7 @@ public class StructureOptionsWindow : INItializableWindow
         ddUpgrade2 = FindChild<XNADropDown>(nameof(ddUpgrade2));
         ddUpgrade3 = FindChild<XNADropDown>(nameof(ddUpgrade3));
         attachedTagSelector = FindChild<EditorPopUpSelector>(nameof(attachedTagSelector));
-        remapColorEditor = new RemapColorEditor(FindChild<EditorTextBox>("tbRemapColor"), FindChild<ColorSwatchPanel>("remapColorSwatch"));
+        remapColorEditor = new RemapColorEditor(FindChild<EditorTextBox>("tbRemapColor"), FindChild<ColorSwatchPanel>("remapColorSwatch"), cursorActionTarget);
 
         trbStrength.ValueChanged += TrbStrength_ValueChanged;
         attachedTagSelector.LeftClick += AttachedTagSelector_LeftClick;
