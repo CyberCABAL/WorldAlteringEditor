@@ -1107,13 +1107,16 @@ public class Map : IMap
         cell.Infantry[(int)subCell] = null;
     }
 
-    public void MoveInfantry(Infantry infantry, Point2D newCoords)
+    /// <summary>
+    /// Moves infantry to another cell. The infantry is placed on the preferred sub-cell spot
+    /// if it is free on the new cell, and on the first free spot otherwise.
+    /// </summary>
+    public void MoveInfantry(Infantry infantry, Point2D newCoords, SubCell preferredSubCell)
     {
         var newCell = GetTile(newCoords);
-        SubCell freeSubCell = newCell.GetFreeSubCellSpot();
         RemoveInfantry(infantry);
         infantry.Position = newCoords;
-        infantry.SubCell = freeSubCell;
+        infantry.SubCell = newCell.GetFreeSubCellSpot(preferredSubCell);
         PlaceInfantry(infantry);
     }
 

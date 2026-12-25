@@ -54,7 +54,7 @@ public class CloneObjectMutation : Mutation
             case RTTIType.Infantry:
                 var infantry = (Infantry)clone;
                 infantry.Position = clonePosition;
-                infantry.SubCell = Map.GetTile(clonePosition).GetFreeSubCellSpot();
+                infantry.SubCell = Map.GetTile(clonePosition).GetFreeSubCellSpot(infantry.SubCell);
                 MutationTarget.Map.PlaceInfantry(infantry);
                 break;
             case RTTIType.Terrain:
