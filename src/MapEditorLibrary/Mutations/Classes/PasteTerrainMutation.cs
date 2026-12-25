@@ -1,6 +1,7 @@
 ﻿using MapEditorLibrary.GameMath;
 using MapEditorLibrary.Misc;
 using MapEditorLibrary.Models;
+using Microsoft.Xna.Framework;
 using Rampastring.Tools;
 
 namespace MapEditorLibrary.Mutations.Classes;
@@ -238,6 +239,11 @@ public class CopiedTechnoEntry : CopiedObjectEntry
     public string OwnerHouseName;
     public string Mission;
 
+    /// <summary>
+    /// Serialized separately by <see cref="CopiedMapData"/>, see <see cref="CopiedMapData.WriteRemapColors"/>.
+    /// </summary>
+    public Color? RemapColor;
+
     protected override byte[] GetCustomData()
     {
         byte[] objectTypeBuffer = StreamHelpers.ASCIIStringToBytes(ObjectTypeName);
@@ -346,6 +352,8 @@ public class CopiedMapData
                 entry.WriteData(memoryStream);
             }
 
+            WriteRemapColors(memoryStream);
+
             bytes = memoryStream.ToArray();
         }
 
@@ -405,6 +413,38 @@ public class CopiedMapData
                 entry.ReadData(memoryStream);
                 CopiedMapEntries.Add(entry);
             }
+
+            ReadRemapColors(memoryStream);
+        }
+    }
+
+    /// <summary>
+    /// Writes the custom colors of the copied objects after all entries. This way, editor versions
+    /// that do not know about the colors can still paste the data, and we can paste theirs.
+    /// </summary>
+    private void WriteRemapColors(Stream stream)
+    {
+        for (int i = 0; i < CopiedMapEntries.Count; i++)
+        {
+            if (CopiedMapEntries[i] is CopiedTechnoEntry { RemapColor: Color color })
+            {
+                StreamHelpers.WriteInt(stream, i);
+                stream.Write([color.R, color.G, color.B]);
+            }
+        }
+    }
+
+    private void ReadRemapColors(Stream stream)
+    {
+        const int colorEntrySize = sizeof(int) + 3;
+
+        while (stream.Length - stream.Position >= colorEntrySize)
+        {
+            int entryIndex = StreamHelpers.ReadInt(stream);
+            var color = new Color(stream.ReadByte(), stream.ReadByte(), stream.ReadByte());
+
+            if (entryIndex >= 0 && entryIndex < CopiedMapEntries.Count && CopiedMapEntries[entryIndex] is CopiedTechnoEntry technoEntry)
+                technoEntry.RemapColor = color;
         }
     }
 }
@@ -627,7 +667,8 @@ public class PasteTerrainMutation : Mutation
                 HP = copiedVehicleEntry.HP,
                 Veterancy = copiedVehicleEntry.Veterancy,
                 Facing = copiedVehicleEntry.Facing,
-                Mission = copiedVehicleEntry.Mission
+                Mission = copiedVehicleEntry.Mission,
+                RemapColor = copiedVehicleEntry.RemapColor
             };
 
             MutationTarget.Map.PlaceUnit(unit);
@@ -691,7 +732,7 @@ public class PasteTerrainMutation : Mutation
             var building = new Structure(buildingType)
             {
                 Position = cellCoords, Owner = owner, HP = copiedStructureEntry.HP,
-                Facing = copiedStructureEntry.Facing
+                Facing = copiedStructureEntry.Facing, RemapColor = copiedStructureEntry.RemapColor
             };
 
             MutationTarget.Map.PlaceBuilding(building);
@@ -736,7 +777,8 @@ public class PasteTerrainMutation : Mutation
                 Veterancy = copiedInfantryEntry.Veterancy, 
                 Facing = copiedInfantryEntry.Facing, 
                 Mission = copiedInfantryEntry.Mission, 
-                SubCell = copiedInfantryEntry.SubCell 
+                SubCell = copiedInfantryEntry.SubCell,
+                RemapColor = copiedInfantryEntry.RemapColor
             });
 
             infantryLocations.Add(new PlacedInfantryInfo(cellCoords, copiedInfantryEntry.SubCell));

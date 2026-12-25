@@ -281,6 +281,13 @@ public static class MapLoader
         Logger.Log("TerrainObjects read successfully.");
     }
 
+    /// <summary>
+    /// Reads the custom color of an individual object, which Phobos allows
+    /// at the end of the object's line as three extra values: R,G,B
+    /// </summary>
+    private static Color? ReadRemapColor(string[] values, int regularFieldCount)
+        => values.Length < regularFieldCount + 3 ? null : Helpers.TryParseColor(values.AsSpan(regularFieldCount, 3));
+
     private static void FindAttachedTag(IMap map, TechnoBase techno, string attachedTagString)
     {
         if (attachedTagString != Constants.NoneValue1 && attachedTagString != Constants.NoneValue2)
@@ -350,7 +357,8 @@ public static class MapLoader
                 Spotlight = (SpotlightType)spotlight,
                 AIRepairable = aiRepairable,
                 Nominal = nominal,
-                Owner = map.FindOrMakeHouse(ownerName)
+                Owner = map.FindOrMakeHouse(ownerName),
+                RemapColor = ReadRemapColor(values, BUILDING_PROPERTY_FIELD_COUNT)
             };
 
             if (upgradeCount > 0)
@@ -474,7 +482,8 @@ public static class MapLoader
                 Group = group,
                 AutocreateNoRecruitable = autocreateNoRecruitable,
                 AutocreateYesRecruitable = autocreateYesRecruitable,
-                Owner = map.FindOrMakeHouse(ownerName)
+                Owner = map.FindOrMakeHouse(ownerName),
+                RemapColor = ReadRemapColor(values, AIRCRAFT_PROPERTY_FIELD_COUNT)
             };
 
             FindAttachedTag(map, aircraft, attachedTag);
@@ -561,7 +570,8 @@ public static class MapLoader
                 FollowerID = followsIndex,
                 AutocreateNoRecruitable = autocreateNoRecruitable,
                 AutocreateYesRecruitable = autocreateYesRecruitable,
-                Owner = map.FindOrMakeHouse(ownerName)
+                Owner = map.FindOrMakeHouse(ownerName),
+                RemapColor = ReadRemapColor(values, UNIT_PROPERTY_FIELD_COUNT)
             };
 
             FindAttachedTag(map, unit, attachedTag);
@@ -657,7 +667,8 @@ public static class MapLoader
                 AutocreateYesRecruitable = autocreateYesRecruitable,
                 SubCell = subCell,
                 Mission = mission,
-                Owner = map.FindOrMakeHouse(ownerName)
+                Owner = map.FindOrMakeHouse(ownerName),
+                RemapColor = ReadRemapColor(values, INFANTRY_PROPERTY_FIELD_COUNT)
             };
 
             FindAttachedTag(map, infantry, attachedTag);

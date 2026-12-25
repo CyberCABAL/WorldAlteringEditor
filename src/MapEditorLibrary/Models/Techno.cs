@@ -54,6 +54,12 @@ public abstract class TechnoBase : GameObject
     public virtual byte Facing { get; set; }
     public Tag AttachedTag { get; set; }
 
+    /// <summary>
+    /// The color that this individual object uses for its remappable pixels
+    /// instead of its type's or its owner's color. Phobos feature.
+    /// </summary>
+    public Color? RemapColor { get; set; }
+
     public override AbstractObject Clone()
     {
         var clone = (TechnoBase)base.Clone();
@@ -68,5 +74,11 @@ public abstract class TechnoBase : GameObject
     public abstract double GetSensorArrayRange();
     public abstract Color GetRadialColor();
 
-    public override Color GetRemapColor() => Remapable() ? Owner.XNAColor : Color.White;
+    public override Color GetRemapColor() => Remapable() ? GetRemapColorWithCustomColor(RemapColor) : Color.White;
+
+    /// <summary>
+    /// Returns the color that the object's remappable pixels have with the given custom color.
+    /// </summary>
+    public Color GetRemapColorWithCustomColor(Color? customColor)
+        => ((TechnoType)GetObjectType()).GetCustomRemapColor(customColor, Owner) ?? Owner.XNAColor;
 }

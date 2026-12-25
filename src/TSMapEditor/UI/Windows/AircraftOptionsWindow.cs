@@ -31,6 +31,7 @@ public class AircraftOptionsWindow : INItializableWindow
     private XNACheckBox chkAutocreateNoRecruitable;
     private XNACheckBox chkAutocreateYesRecruitable;
     private EditorPopUpSelector attachedTagSelector;
+    private RemapColorEditor remapColorEditor;
 
     private Aircraft aircraft;
 
@@ -49,6 +50,7 @@ public class AircraftOptionsWindow : INItializableWindow
         chkAutocreateNoRecruitable = FindChild<XNACheckBox>(nameof(chkAutocreateNoRecruitable));
         chkAutocreateYesRecruitable = FindChild<XNACheckBox>(nameof(chkAutocreateYesRecruitable));
         attachedTagSelector = FindChild<EditorPopUpSelector>(nameof(attachedTagSelector));
+        remapColorEditor = new RemapColorEditor(FindChild<EditorTextBox>("tbRemapColor"), FindChild<ColorSwatchPanel>("remapColorSwatch"));
 
         trbStrength.ValueChanged += TrbStrength_ValueChanged;
         attachedTagSelector.LeftClick += AttachedTagSelector_LeftClick;
@@ -112,6 +114,7 @@ public class AircraftOptionsWindow : INItializableWindow
         chkAutocreateYesRecruitable.Checked = aircraft.AutocreateYesRecruitable;
         attachedTagSelector.Text = aircraft.AttachedTag == null ? string.Empty : aircraft.AttachedTag.GetDisplayString();
         attachedTagSelector.Tag = aircraft.AttachedTag;
+        remapColorEditor.Open(aircraft);
     }
 
     private void BtnOK_LeftClick(object sender, EventArgs e)
@@ -123,6 +126,7 @@ public class AircraftOptionsWindow : INItializableWindow
         aircraft.AutocreateNoRecruitable = chkAutocreateNoRecruitable.Checked;
         aircraft.AutocreateYesRecruitable = chkAutocreateYesRecruitable.Checked;
         aircraft.AttachedTag = (Tag)attachedTagSelector.Tag;
+        remapColorEditor.Apply();
 
         Hide();
         mapView.AddRefreshPoint(aircraft.Position);

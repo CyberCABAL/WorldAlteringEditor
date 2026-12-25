@@ -1593,7 +1593,7 @@ public class MapView : IMapView, IMapScreenCropper
         if (!graphicalBaseNode.BuildingType.ArtConfig.Remapable)
             remapColor = nonRemapColor;
         else
-            remapColor = new Color((byte)graphicalBaseNode.Owner.XNAColor.R, (byte)graphicalBaseNode.Owner.XNAColor.G, (byte)graphicalBaseNode.Owner.XNAColor.B, (byte)255) * opacity;
+            remapColor = (graphicalBaseNode.BuildingType.GetCustomRemapColor(null, graphicalBaseNode.Owner) ?? graphicalBaseNode.Owner.XNAColor) * opacity;
 
         int yDrawOffset = Constants.CellSizeY / -2;
         int frameIndex = 0;

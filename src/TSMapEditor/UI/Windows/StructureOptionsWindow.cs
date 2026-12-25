@@ -16,16 +16,18 @@ namespace TSMapEditor.UI.Windows;
 /// </summary>
 public class StructureOptionsWindow : INItializableWindow
 {
-    public StructureOptionsWindow(WindowManager windowManager, Map map, EditorState editorState) : base(windowManager)
+    public StructureOptionsWindow(WindowManager windowManager, Map map, EditorState editorState, ICursorActionTarget cursorActionTarget) : base(windowManager)
     {
         this.map = map;
         this.editorState = editorState;
+        this.cursorActionTarget = cursorActionTarget;
     }
 
     public event EventHandler<TagEventArgs> TagOpened;
 
     private readonly Map map;
     private readonly EditorState editorState;
+    private readonly ICursorActionTarget cursorActionTarget;
 
     private XNATrackbar trbStrength;
     private XNALabel lblStrengthValue;
@@ -39,6 +41,7 @@ public class StructureOptionsWindow : INItializableWindow
     private XNADropDown ddUpgrade2;
     private XNADropDown ddUpgrade3;
     private EditorPopUpSelector attachedTagSelector;
+    private RemapColorEditor remapColorEditor;
 
     private Structure structure;
 
@@ -61,6 +64,7 @@ public class StructureOptionsWindow : INItializableWindow
         ddUpgrade2 = FindChild<XNADropDown>(nameof(ddUpgrade2));
         ddUpgrade3 = FindChild<XNADropDown>(nameof(ddUpgrade3));
         attachedTagSelector = FindChild<EditorPopUpSelector>(nameof(attachedTagSelector));
+        remapColorEditor = new RemapColorEditor(FindChild<EditorTextBox>("tbRemapColor"), FindChild<ColorSwatchPanel>("remapColorSwatch"));
 
         trbStrength.ValueChanged += TrbStrength_ValueChanged;
         attachedTagSelector.LeftClick += AttachedTagSelector_LeftClick;
@@ -156,6 +160,7 @@ public class StructureOptionsWindow : INItializableWindow
         FetchUpgrade(ddUpgrade3, 2, possibleUpgrades);
         attachedTagSelector.Text = structure.AttachedTag == null ? string.Empty : structure.AttachedTag.GetDisplayString();
         attachedTagSelector.Tag = structure.AttachedTag;
+        remapColorEditor.Open(structure);
     }
 
     private void BtnOK_LeftClick(object sender, EventArgs e)
@@ -173,6 +178,7 @@ public class StructureOptionsWindow : INItializableWindow
         structure.Upgrades[1] = (BuildingType)ddUpgrade2.SelectedItem.Tag;
         structure.Upgrades[2] = (BuildingType)ddUpgrade3.SelectedItem.Tag;
         structure.AttachedTag = (Tag)attachedTagSelector.Tag;
+        remapColorEditor.Apply();
 
         structure.UpdatePowerUpAnims();
 
@@ -183,5 +189,6 @@ public class StructureOptionsWindow : INItializableWindow
         }
 
         Hide();
+        cursorActionTarget.AddRefreshPoint(structure.Position);
     }
 }

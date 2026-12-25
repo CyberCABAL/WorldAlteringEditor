@@ -403,6 +403,28 @@ public static class Helpers
         return new Color((byte)r, (byte)g, (byte)b, (byte)a);
     }
 
+    /// <summary>
+    /// Parses a color from the three parts of an R,G,B value.
+    /// Returns null if the parts do not form a color.
+    /// </summary>
+    public static Color? TryParseColor(ReadOnlySpan<string> parts)
+    {
+        if (parts.Length != 3)
+            return null;
+
+        Span<int> components = stackalloc int[3];
+
+        for (int i = 0; i < components.Length; i++)
+        {
+            if (!int.TryParse(parts[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out int component))
+                return null;
+
+            components[i] = Math.Clamp(component, 0, byte.MaxValue);
+        }
+
+        return new Color(components[0], components[1], components[2]);
+    }
+
     public static string ColorToString(Color color, bool includeAlpha)
     {
         string returnValue = color.R.ToString(CultureInfo.InvariantCulture) + "," + 

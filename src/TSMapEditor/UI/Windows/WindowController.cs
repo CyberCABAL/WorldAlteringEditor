@@ -104,7 +104,7 @@ public class WindowController : XNAWindowController
         TriggerGraphWindow = new TriggerGraphWindow(WindowParentControl.WindowManager, map, referenceListWindow, navigateToReference);
         RegisterWindow(TriggerGraphWindow);
 
-        StructureOptionsWindow = new StructureOptionsWindow(WindowParentControl.WindowManager, map, editorState);
+        StructureOptionsWindow = new StructureOptionsWindow(WindowParentControl.WindowManager, map, editorState, cursorActionTarget);
         RegisterWindow(StructureOptionsWindow);
 
         VehicleOptionsWindow = new VehicleOptionsWindow(WindowParentControl.WindowManager, map, editorState, cursorActionTarget);

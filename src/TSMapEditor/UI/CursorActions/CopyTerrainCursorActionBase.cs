@@ -96,7 +96,7 @@ public abstract class CopyTerrainCursorActionBase : CursorAction
 
             if ((EntryTypes & CopiedEntryType.Vehicle) == CopiedEntryType.Vehicle)
             {
-                cell.DoForAllVehicles(unit => copiedMapData.CopiedMapEntries.Add(new CopiedVehicleEntry(offset, unit.ObjectType.ININame, unit.Owner.ININame, unit.HP, unit.Veterancy, unit.Facing, unit.Mission)));
+                cell.DoForAllVehicles(unit => copiedMapData.CopiedMapEntries.Add(new CopiedVehicleEntry(offset, unit.ObjectType.ININame, unit.Owner.ININame, unit.HP, unit.Veterancy, unit.Facing, unit.Mission) { RemapColor = unit.RemapColor }));
             }
 
             if ((EntryTypes & CopiedEntryType.Structure) == CopiedEntryType.Structure)
@@ -104,13 +104,13 @@ public abstract class CopyTerrainCursorActionBase : CursorAction
                 cell.DoForAllBuildings(structure =>
                 {
                     if (structure.Position == cellCoords)
-                        copiedMapData.CopiedMapEntries.Add(new CopiedStructureEntry(offset, structure.ObjectType.ININame, structure.Owner.ININame, structure.HP, 0, structure.Facing, string.Empty));
+                        copiedMapData.CopiedMapEntries.Add(new CopiedStructureEntry(offset, structure.ObjectType.ININame, structure.Owner.ININame, structure.HP, 0, structure.Facing, string.Empty) { RemapColor = structure.RemapColor });
                 });
             }
 
             if ((EntryTypes & CopiedEntryType.Infantry) == CopiedEntryType.Infantry)
             {
-                cell.DoForAllInfantry(inf => copiedMapData.CopiedMapEntries.Add(new CopiedInfantryEntry(offset, inf.ObjectType.ININame, inf.Owner.ININame, inf.HP, inf.Veterancy, inf.Facing, inf.Mission, inf.SubCell)));
+                cell.DoForAllInfantry(inf => copiedMapData.CopiedMapEntries.Add(new CopiedInfantryEntry(offset, inf.ObjectType.ININame, inf.Owner.ININame, inf.HP, inf.Veterancy, inf.Facing, inf.Mission, inf.SubCell) { RemapColor = inf.RemapColor }));
             }
         }
 

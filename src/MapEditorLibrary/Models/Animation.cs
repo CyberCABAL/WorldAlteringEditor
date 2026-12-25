@@ -77,7 +77,13 @@ public class Animation : GameObject
     }
 
     public override bool Remapable() => IsBuildingAnim;
-    public override Color GetRemapColor() => Remapable() ? Owner.XNAColor : Color.White;
+    public override Color GetRemapColor()
+    {
+        if (!Remapable())
+            return Color.White;
+
+        return ParentBuilding == null ? Owner.XNAColor : ParentBuilding.GetRemapColorWithCustomColor(ParentBuilding.RemapColor);
+    }
 }
 
 public struct BuildingAnimDrawConfig

@@ -41,6 +41,7 @@ public class VehicleOptionsWindow : INItializableWindow
     private XNACheckBox chkAutocreateNoRecruitable;
     private XNACheckBox chkAutocreateYesRecruitable;
     private EditorPopUpSelector attachedTagSelector;
+    private RemapColorEditor remapColorEditor;
 
     private Unit unit;
 
@@ -61,6 +62,7 @@ public class VehicleOptionsWindow : INItializableWindow
         chkAutocreateNoRecruitable = FindChild<XNACheckBox>(nameof(chkAutocreateNoRecruitable));
         chkAutocreateYesRecruitable = FindChild<XNACheckBox>(nameof(chkAutocreateYesRecruitable));
         attachedTagSelector = FindChild<EditorPopUpSelector>(nameof(attachedTagSelector));
+        remapColorEditor = new RemapColorEditor(FindChild<EditorTextBox>("tbRemapColor"), FindChild<ColorSwatchPanel>("remapColorSwatch"));
 
         trbStrength.ValueChanged += TrbStrength_ValueChanged;
         attachedTagSelector.LeftClick += AttachedTagSelector_LeftClick;
@@ -145,6 +147,7 @@ public class VehicleOptionsWindow : INItializableWindow
         chkAutocreateYesRecruitable.Checked = unit.AutocreateYesRecruitable;
         attachedTagSelector.Text = unit.AttachedTag == null ? string.Empty : unit.AttachedTag.GetDisplayString();
         attachedTagSelector.Tag = unit.AttachedTag;
+        remapColorEditor.Open(unit);
     }
 
     private void BtnOK_LeftClick(object sender, EventArgs e)
@@ -158,6 +161,7 @@ public class VehicleOptionsWindow : INItializableWindow
         unit.AutocreateNoRecruitable = chkAutocreateNoRecruitable.Checked;
         unit.AutocreateYesRecruitable = chkAutocreateYesRecruitable.Checked;
         unit.AttachedTag = (Tag)attachedTagSelector.Tag;
+        remapColorEditor.Apply();
 
         Hide();
         cursorActionTarget.AddRefreshPoint(unit.Position);

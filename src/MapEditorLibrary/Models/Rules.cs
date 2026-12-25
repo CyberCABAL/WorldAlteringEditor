@@ -47,6 +47,11 @@ public class Rules
     public double ConditionRed { get; set; } = 0.5;
 
     /// <summary>
+    /// Whether custom remap colors are by default only used under civilian houses. Phobos feature.
+    /// </summary>
+    public bool RemapColorCivilianOnly { get; set; }
+
+    /// <summary>
     /// Initializes rules types from an INI file.
     /// </summary>
     public void InitFromINI(IniFile iniFile, IInitializer initializer, bool isMapIni = false)
@@ -101,6 +106,11 @@ public class Rules
         InitSides(iniFile);
 
         InitAudioVisual(iniFile);
+
+        UnitTypes.ForEach(ut => ut.RemapColorCivilianOnlyDefault = RemapColorCivilianOnly);
+        InfantryTypes.ForEach(it => it.RemapColorCivilianOnlyDefault = RemapColorCivilianOnly);
+        BuildingTypes.ForEach(bt => bt.RemapColorCivilianOnlyDefault = RemapColorCivilianOnly);
+        AircraftTypes.ForEach(at => at.RemapColorCivilianOnlyDefault = RemapColorCivilianOnly);
 
         if (!isMapIni)
         {
@@ -164,6 +174,7 @@ public class Rules
             ExtraAircraftLight = audioVisualSection.GetDoubleValue(nameof(ExtraAircraftLight), ExtraAircraftLight);
             ConditionYellow = audioVisualSection.GetPercentageValue(nameof(ConditionYellow), ConditionYellow);
             ConditionRed = audioVisualSection.GetPercentageValue(nameof(ConditionRed), ConditionRed);
+            RemapColorCivilianOnly = audioVisualSection.GetBooleanValue("RemapColor.CivilianOnly", RemapColorCivilianOnly);
         }
     }
 

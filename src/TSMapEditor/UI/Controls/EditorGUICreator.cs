@@ -21,6 +21,7 @@ public class EditorGUICreator : GUICreator
         AddControl(typeof(EditorListBoxSearchTextBox));
         AddControl(typeof(EditorPopUpSelector));
         AddControl(typeof(EditorLinkLabel));
+        AddControl(typeof(ColorSwatchPanel));
         AddControl(typeof(SortButton));
         AddControl(typeof(ScriptActionListBox));
         AddControl(typeof(XNAScrollPanel));

@@ -440,6 +440,13 @@ public static class MapWriter
         }
     }
 
+    /// <summary>
+    /// Phobos allows individual objects to have a custom color as three extra values
+    /// at the end of the object's line. Objects without a color keep the regular format.
+    /// </summary>
+    private static string GetRemapColorSuffix(TechnoBase techno)
+        => techno.RemapColor == null ? string.Empty : "," + Helpers.ColorToString(techno.RemapColor.Value, false);
+
     private static string GetAttachedTagName(TechnoBase techno)
     {
         return techno.AttachedTag == null ? Constants.NoneValue2 : techno.AttachedTag.ID;
@@ -469,7 +476,7 @@ public static class MapWriter
                            $"{aircraft.Mission},{attachedTag},{aircraft.Veterancy}," +
                            $"{aircraft.Group}," + 
                            $"{BoolToObjectStyle(aircraft.AutocreateNoRecruitable)}," +
-                           $"{BoolToObjectStyle(aircraft.AutocreateYesRecruitable)}";
+                           $"{BoolToObjectStyle(aircraft.AutocreateYesRecruitable)}{GetRemapColorSuffix(aircraft)}";
 
             section.SetStringValue(i.ToString(), value);
         }
@@ -501,7 +508,7 @@ public static class MapWriter
                            $"{unit.Group},{BoolToObjectStyle(unit.High)}," +
                            $"{followsIndex}," +
                            $"{BoolToObjectStyle(unit.AutocreateNoRecruitable)}," +
-                           $"{BoolToObjectStyle(unit.AutocreateYesRecruitable)}";
+                           $"{BoolToObjectStyle(unit.AutocreateYesRecruitable)}{GetRemapColorSuffix(unit)}";
 
             section.SetStringValue(i.ToString(), value);
         }
@@ -531,7 +538,7 @@ public static class MapWriter
                            $"{infantry.Mission},{infantry.Facing},{attachedTag},{infantry.Veterancy}," +
                            $"{infantry.Group},{BoolToObjectStyle(infantry.High)}," +
                            $"{BoolToObjectStyle(infantry.AutocreateNoRecruitable)}," +
-                           $"{BoolToObjectStyle(infantry.AutocreateYesRecruitable)}";
+                           $"{BoolToObjectStyle(infantry.AutocreateYesRecruitable)}{GetRemapColorSuffix(infantry)}";
 
             section.SetStringValue(i.ToString(), value);
         }
@@ -577,7 +584,7 @@ public static class MapWriter
                            $"{(int)structure.Spotlight}," + 
                            $"{upgrade1},{upgrade2},{upgrade3}," +
                            $"{BoolToObjectStyle(structure.AIRepairable)}," +
-                           $"{BoolToObjectStyle(structure.Nominal)}";
+                           $"{BoolToObjectStyle(structure.Nominal)}{GetRemapColorSuffix(structure)}";
 
             section.SetStringValue(i.ToString(), value);
         }

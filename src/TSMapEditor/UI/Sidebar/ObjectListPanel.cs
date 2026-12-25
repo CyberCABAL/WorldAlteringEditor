@@ -286,12 +286,15 @@ public abstract class ObjectListPanel : XNAPanel, ISidebarObjectPanel
             {
                 var category = FindOrMakeCategory(categories[categoryIndex].Name, sideCategories);
 
+                House categoryHouse = Map.StandardHouses.Find(h => h.ININame == categories[categoryIndex].Name);
+                Color? customRemapColor = (objectType as TechnoType)?.GetCustomRemapColor(null, categoryHouse);
+
                 category.Nodes.Add(new TreeViewNode()
                 {
                     Text = objectType.GetEditorDisplayName() + " (" + objectType.ININame + ")",
                     Texture = extractedTextures.regular,
                     RemapTexture = extractedTextures.remap,
-                    RemapColor = categories[categoryIndex].RemapColor,
+                    RemapColor = customRemapColor ?? categories[categoryIndex].RemapColor,
                     Tag = objectType
                 });
             }

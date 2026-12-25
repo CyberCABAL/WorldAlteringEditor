@@ -34,6 +34,7 @@ public class InfantryOptionsWindow : INItializableWindow
     private XNACheckBox chkAutocreateNoRecruitable;
     private XNACheckBox chkAutocreateYesRecruitable;
     private EditorPopUpSelector attachedTagSelector;
+    private RemapColorEditor remapColorEditor;
 
     private Infantry infantry;
 
@@ -55,6 +56,7 @@ public class InfantryOptionsWindow : INItializableWindow
         chkAutocreateNoRecruitable = FindChild<XNACheckBox>(nameof(chkAutocreateNoRecruitable));
         chkAutocreateYesRecruitable = FindChild<XNACheckBox>(nameof(chkAutocreateYesRecruitable));
         attachedTagSelector = FindChild<EditorPopUpSelector>(nameof(attachedTagSelector));
+        remapColorEditor = new RemapColorEditor(FindChild<EditorTextBox>("tbRemapColor"), FindChild<ColorSwatchPanel>("remapColorSwatch"));
 
         trbStrength.ValueChanged += TrbStrength_ValueChanged;
         attachedTagSelector.LeftClick += AttachedTagSelector_LeftClick;
@@ -123,6 +125,7 @@ public class InfantryOptionsWindow : INItializableWindow
         chkAutocreateYesRecruitable.Checked = infantry.AutocreateYesRecruitable;
         attachedTagSelector.Text = infantry.AttachedTag == null ? string.Empty : infantry.AttachedTag.GetDisplayString();
         attachedTagSelector.Tag = infantry.AttachedTag;
+        remapColorEditor.Open(infantry);
     }
 
     private void BtnOK_LeftClick(object sender, EventArgs e)
@@ -145,6 +148,7 @@ public class InfantryOptionsWindow : INItializableWindow
         infantry.AutocreateNoRecruitable = chkAutocreateNoRecruitable.Checked;
         infantry.AutocreateYesRecruitable = chkAutocreateYesRecruitable.Checked;
         infantry.AttachedTag = (Tag)attachedTagSelector.Tag;
+        remapColorEditor.Apply();
 
         Hide();
         mapView.AddRefreshPoint(infantry.Position);
