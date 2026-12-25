@@ -52,7 +52,8 @@ public class TaskForceTechnoEntry
 /// </summary>
 public class TaskForce : IIDContainer, IHintable
 {
-    public const int MaxTechnoCount = 6;
+    // The game reads 6 entries, RC-Phobos 10.
+    public const int MaxTechnoCount = 10;
 
     public TaskForce(string iniName)
     {
