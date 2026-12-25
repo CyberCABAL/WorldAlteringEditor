@@ -215,6 +215,7 @@ public class ConnectedTile
 
         ExtraPriority = -iniSection.GetIntValue("ExtraPriority", IsStraight(ConnectionPoints) ? -1 : 0); // negated because sorting is in ascending order by default, but it's more intuitive to have larger numbers be more important
         DistanceModifier = iniSection.GetIntValue("DistanceModifier", IsDiagonal(ConnectionPoints) ? -3 : 0);
+        RecognizeOnly = iniSection.GetBooleanValue("RecognizeOnly", false);
     }
 
     /// <summary>
@@ -281,6 +282,11 @@ public class ConnectedTile
     /// A distance modifier added directly to the FScore. Use with caution!
     /// </summary>
     public int DistanceModifier { get; set; }
+
+    /// <summary>
+    /// Whether the tile is only recognized on the map and never placed by the editor on its own.
+    /// </summary>
+    public bool RecognizeOnly { get; }
 
     private (int First, int Second)[] ParseTransitionPairs(IniSection section)
     {
@@ -432,7 +438,8 @@ public class ConnectedTileType
         {
             FillInterior = cliffSection.GetListValue("FillInterior", ',', static s => s.Trim()),
             FillInteriorPassableOnly = cliffSection.GetBooleanValue("FillInteriorPassableOnly", false),
-            RaiseInterior = cliffSection.GetBooleanValue("RaiseInterior", false)
+            RaiseInterior = cliffSection.GetBooleanValue("RaiseInterior", false),
+            AutoConnect = cliffSection.GetBooleanValue("AutoConnect", false)
         };
     }
 
@@ -468,6 +475,12 @@ public class ConnectedTileType
     public IReadOnlyList<string> FillInterior { get; private init; }
     public bool FillInteriorPassableOnly { get; private init; }
     public bool RaiseInterior { get; private init; }
+
+    /// <summary>
+    /// Whether <see cref="ConnectedTileAutoConnector"/> can repair tiles of this type.
+    /// </summary>
+    public bool AutoConnect { get; private init; }
+
     public Color? Color { get; set; }
     public List<string> AllowedTheaters { get; set; }
     public List<ConnectedTile> Tiles { get; }

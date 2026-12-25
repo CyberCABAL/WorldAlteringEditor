@@ -39,6 +39,7 @@ public interface ICursorActionTarget : IMapView
     bool AutoLATEnabled { get; }
     MapMirroring Mirroring => null;
     bool OnlyPaintOnClearGround { get; }
+    bool AutoConnectRoads { get; }
     CopiedMapData CopiedMapData { get; set; }
     TechnoBase TechnoUnderCursor { get; set; }
 }
@@ -101,6 +102,7 @@ public class MapUI : XNAControl, ICursorActionTarget, IMutationTarget, IMapScree
     public MapMirroring Mirroring => EditorState.MirroringEnabled ? EditorState.Mirroring : null;
     public bool LightDisabledLightSources => EditorState.LightDisabledLightSources;
     public bool OnlyPaintOnClearGround => EditorState.OnlyPaintOnClearGround;
+    public bool AutoConnectRoads => EditorState.AutoConnectRoads;
     public CopiedMapData CopiedMapData
     {
         get => EditorState.CopiedMapData;

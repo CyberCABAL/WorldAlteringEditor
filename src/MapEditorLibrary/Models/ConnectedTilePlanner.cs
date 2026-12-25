@@ -174,7 +174,7 @@ public static class ConnectedTilePlanner
                 ConnectedTile tile = Tiles[i];
                 Foundations[i] = tile.Foundation;
                 FoundationCounts[i] = tile.Foundation?.Count ?? 0;
-                if (!HasUsableFoundation(tile) || tile.IsTransition || tile.ConnectionPoints[0].TypeName != type.IniName)
+                if (!IsPlaceable(tile) || tile.IsTransition || tile.ConnectionPoints[0].TypeName != type.IniName)
                     continue;
 
                 // Junctions are manual. Transitions are considered only at existing anchors.
@@ -846,7 +846,7 @@ public static class ConnectedTilePlanner
         if (source == null || !HasUsableFoundation(anchor.Tile))
             return paths;
 
-        var transitions = type.Transitions.Where(HasUsableFoundation).Select(tile => new SearchTile(tile)).ToArray();
+        var transitions = type.Transitions.Where(IsPlaceable).Select(tile => new SearchTile(tile)).ToArray();
         var frontier = new List<SearchNode> { SearchNode.MakeExistingStart(anchor) };
         for (int depth = 0; depth <= MaxTransitionExtensions && frontier.Count > 0; depth++)
         {
@@ -1029,6 +1029,9 @@ public static class ConnectedTilePlanner
             return SearchTileCaches.GetValue(type, static connectedTileType => new SearchTileCache(connectedTileType));
         }
     }
+
+    private static bool IsPlaceable(ConnectedTile tile)
+        => HasUsableFoundation(tile) && !tile.RecognizeOnly;
 
     private static bool HasUsableFoundation(ConnectedTile tile)
         => tile.Foundation != null && tile.Foundation.Count > 0;

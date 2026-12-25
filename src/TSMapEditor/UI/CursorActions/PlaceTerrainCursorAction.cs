@@ -66,6 +66,10 @@ public class PlaceTerrainCursorAction : LineAndRegularPaintingAction
 
     private HashSet<MapTile> previewTiles = new HashSet<MapTile>();
 
+    private ConnectedTileAutoConnector autoConnector;
+    private (Point2D CellCoords, int TileID, int Level, int Revision) previewRoadChangesKey;
+    private IReadOnlyCollection<ConnectedTileAutoConnector.CellChange> previewRoadChanges;
+
     /// <summary>
     /// Used to temporarily block input after the user has placed down a tile that modified terrain height.
     /// Input is handled again once the mouse has been moved.
@@ -75,6 +79,7 @@ public class PlaceTerrainCursorAction : LineAndRegularPaintingAction
     public override void OnActionEnter()
     {
         heightOffset = 0;
+        previewRoadChanges = null;
         base.OnActionEnter();
     }
 
@@ -122,6 +127,50 @@ public class PlaceTerrainCursorAction : LineAndRegularPaintingAction
         Point2D newCellCoords = cellCoords - new Point2D(cellHeight, cellHeight);
 
         return newCellCoords;
+    }
+
+    /// <summary>
+    /// Returns the object that repairs the roads cut by the placed tile, or null if they should be left as they are.
+    /// </summary>
+    private ConnectedTileAutoConnector GetAutoConnector()
+    {
+        BrushSize brush = CursorActionTarget.BrushSize;
+        if (!CursorActionTarget.AutoConnectRoads || CursorActionTarget.OnlyPaintOnClearGround || brush.Width != 1 || brush.Height != 1)
+            return null;
+
+        return autoConnector ??= new ConnectedTileAutoConnector(ConnectedTileAutoConnector.GetSupportedTypes(Map), Map.TheaterInstance.Theater,
+            Map.TheaterInstance.GetTile, GetTerrainForAutoConnector);
+    }
+
+    private ConnectedTileConnectionFinder.TerrainCell? GetTerrainForAutoConnector(Point2D cellCoords)
+    {
+        MapTile cell = Map.GetTile(cellCoords);
+
+        return cell == null ? null : new ConnectedTileConnectionFinder.TerrainCell(cell.TileIndex, cell.SubTileIndex, cell.Level);
+    }
+
+    private void ApplyRoadPreview(Point2D cellCoords, int level)
+    {
+        ConnectedTileAutoConnector connector = GetAutoConnector();
+        if (connector == null)
+            return;
+
+        // The preview is applied on every frame, but the search only has to be repeated when something has changed
+        var key = (cellCoords, Tile.TileID, level, MutationManager.Revision);
+        if (previewRoadChanges == null || previewRoadChangesKey != key)
+        {
+            previewRoadChanges = connector.GetChanges(cellCoords, Tile.TileID, level);
+            previewRoadChangesKey = key;
+        }
+
+        foreach (var change in previewRoadChanges)
+        {
+            MapTile cell = Map.GetTileOrFail(change.Cell);
+            MGTileImage tileImage = CursorActionTarget.TheaterGraphics.GetTileGraphics(change.TileIndex, 0);
+            cell.ApplyPreview(tileImage, change.SubTileIndex, cell.Level, Map.Lighting, CursorActionTarget.LightingPreviewState, MutationTarget.LightDisabledLightSources);
+            previewTiles.Add(cell);
+            CursorActionTarget.AddRefreshPoint(change.Cell, 1);
+        }
     }
 
     public override void PreMapDraw(Point2D cellCoords)
@@ -237,6 +286,8 @@ public class PlaceTerrainCursorAction : LineAndRegularPaintingAction
             }
         });
 
+        ApplyRoadPreview(adjustedCellCoords, originLevel);
+
         if (CursorActionTarget.AutoLATEnabled && brush.IsCircular)
         {
             var paintedCells = previewTiles.Select(cell => cell.CoordsToPoint());
@@ -313,7 +364,7 @@ public class PlaceTerrainCursorAction : LineAndRegularPaintingAction
 
     protected override ICheckableMutation CreateRegularPlacementMutation(Point2D cellCoords)
     {
-        return new PlaceTerrainTileMutation(MutationTarget, cellCoords, Tile, heightOffset, EventID, CreateTileSelector());
+        return new PlaceTerrainTileMutation(MutationTarget, cellCoords, Tile, heightOffset, EventID, CreateTileSelector(), GetAutoConnector());
     }
 
     protected override Mutation CreateLinePlacementMutation(Direction direction, int length)

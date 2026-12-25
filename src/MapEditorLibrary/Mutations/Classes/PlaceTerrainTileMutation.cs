@@ -11,12 +11,13 @@ namespace MapEditorLibrary.Mutations.Classes;
 public class PlaceTerrainTileMutation : Mutation, ICheckableMutation
 {
     public PlaceTerrainTileMutation(IMutationTarget mutationTarget, Point2D targetCellCoords, ITileImage tile, int heightOffset, int eventID,
-        Func<Point2D, int> selectTile = null)
+        Func<Point2D, int> selectTile = null, ConnectedTileAutoConnector autoConnector = null)
         : this(mutationTarget, targetCellCoords, tile, heightOffset, mutationTarget.BrushSize,
             mutationTarget.AutoLATEnabled, mutationTarget.OnlyPaintOnClearGround)
     {
         EventID = eventID;
         this.selectTile = selectTile;
+        this.autoConnector = autoConnector;
     }
 
     public PlaceTerrainTileMutation(IMutationTarget mutationTarget, Point2D targetCellCoords, ITileImage tile, int heightOffset,
@@ -38,6 +39,12 @@ public class PlaceTerrainTileMutation : Mutation, ICheckableMutation
     public bool OnlyPaintOnClearGround { get; }
 
     private readonly Func<Point2D, int> selectTile;
+
+    /// <summary>
+    /// Repairs the roads that the tile cuts. Null if they should be left as they are.
+    /// </summary>
+    private readonly ConnectedTileAutoConnector autoConnector;
+
     private List<OriginalCellTerrainData> undoData;
     private HashSet<Point2D> undoDataCellCoords;
 
@@ -94,6 +101,8 @@ public class PlaceTerrainTileMutation : Mutation, ICheckableMutation
         if (originLevel < 0)
             originLevel = 0;
 
+        var roadChanges = autoConnector?.GetChanges(TargetCellCoords, Tile.TileID, originLevel);
+
         // Place the terrain
         BrushSize.DoForBrushSize(offset =>
         {
@@ -117,6 +126,19 @@ public class PlaceTerrainTileMutation : Mutation, ICheckableMutation
                 }
             }
         });
+
+        if (roadChanges != null)
+        {
+            foreach (var change in roadChanges)
+            {
+                var mapTile = Map.GetTileOrFail(change.Cell);
+                AddCellToUndoData(change.Cell);
+                mapTile.ChangeTileIndex(change.TileIndex, change.SubTileIndex);
+                RefreshCellLighting(mapTile);
+            }
+
+            AddRefreshPoints(roadChanges.Select(change => change.Cell));
+        }
 
         // Apply autoLAT if necessary
         if (AutoLATEnabled)
@@ -159,5 +181,8 @@ public class PlaceTerrainTileMutation : Mutation, ICheckableMutation
         }
 
         MutationTarget.AddRefreshPoint(TargetCellCoords);
+
+        if (autoConnector != null)
+            AddRefreshPoints(undoDataCellCoords);
     }
 }
