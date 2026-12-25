@@ -483,6 +483,9 @@ public class Map : IMap
         if (Constants.DefaultPreview)
             MapWriter.WriteDummyPreview(this, LoadedINI);
 
+        // Needs to be last, the digest is calculated from the other sections
+        MapWriter.WriteDigest(LoadedINI);
+
         string savePath = filePath ?? LoadedINI.FilePath;
 
         try

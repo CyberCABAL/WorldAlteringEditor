@@ -6,6 +6,8 @@ using Microsoft.Xna.Framework.Graphics;
 using Rampastring.Tools;
 using System.Buffers.Binary;
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace MapEditorLibrary.Initialization;
 
@@ -734,6 +736,36 @@ public static class MapWriter
             lineIndex++;
             processedChars += length;
         }
+    }
+
+    /// <summary>
+    /// Writes a digest of the map's contents to the map.
+    /// Must be called after all other sections have been written.
+    ///
+    /// When listing custom maps, the game only reads the map's name and game modes
+    /// if the map has a [Digest] section. In multiplayer, the game also compares the digest
+    /// to check whether players have the same version of a map. The game does not
+    /// require the digest to match its own calculation, so it only needs to be unique for the contents.
+    /// </summary>
+    public static void WriteDigest(IniFile mapIni)
+    {
+        const string sectionName = "Digest";
+
+        // Remove the old digest so it does not affect the new one.
+        // This also makes the new section the last one in the file, where the game starts looking for it.
+        mapIni.RemoveSection(sectionName);
+
+        var contents = new StringBuilder();
+        foreach (string name in mapIni.GetSections())
+        {
+            contents.Append('[').Append(name).Append("]\n");
+
+            foreach (var kvp in mapIni.GetSection(name).Keys)
+                contents.Append(kvp.Key).Append('=').Append(kvp.Value).Append('\n');
+        }
+
+        byte[] hash = SHA1.HashData(Encoding.UTF8.GetBytes(contents.ToString()));
+        WriteBase64ToSection(hash, FindOrMakeSection(sectionName, mapIni));
     }
 
     private static string BoolToObjectStyle(bool value)
