@@ -147,7 +147,7 @@ public static class ConnectedTilePlanner
                 ConnectedTile tile = Tiles[i];
                 Foundations[i] = tile.Foundation;
                 FoundationCounts[i] = tile.Foundation?.Count ?? 0;
-                if (!HasUsableFoundation(tile))
+                if (!IsPlaceable(tile))
                     continue;
 
                 if (tile.ConnectionPoints.Length == 2)
@@ -164,7 +164,7 @@ public static class ConnectedTilePlanner
             for (int i = 0; i < Tiles.Length; i++)
             {
                 ConnectedTile tile = Tiles[i];
-                if (!HasUsableFoundation(tile))
+                if (!IsPlaceable(tile))
                     continue;
 
                 if (tile.ConnectionPoints.Length == 2)
@@ -933,6 +933,9 @@ public static class ConnectedTilePlanner
             return SearchTileCaches.GetValue(type, static connectedTileType => new SearchTileCache(connectedTileType));
         }
     }
+
+    private static bool IsPlaceable(ConnectedTile tile)
+        => HasUsableFoundation(tile) && !tile.RecognizeOnly;
 
     private static bool HasUsableFoundation(ConnectedTile tile)
         => tile.Foundation != null && tile.Foundation.Count > 0;

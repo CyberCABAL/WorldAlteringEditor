@@ -18,6 +18,7 @@ public class EditorState
     public event EventHandler ObjectOwnerChanged;
     public event EventHandler AutoLATEnabledChanged;
     public event EventHandler OnlyPaintOnClearGroundChanged;
+    public event EventHandler AutoConnectRoadsChanged;
     public event EventHandler MapWideOverlayExistsChanged;
     public event EventHandler DrawMapWideOverlayChanged;
     public event EventHandler HighlightImpassableCellsChanged;
@@ -150,6 +151,20 @@ public class EditorState
             {
                 _onlyPaintOnClearGround = value;
                 OnlyPaintOnClearGroundChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+    }
+
+    private bool _autoConnectRoads = false;
+    public bool AutoConnectRoads
+    {
+        get => _autoConnectRoads;
+        set
+        {
+            if (value != _autoConnectRoads)
+            {
+                _autoConnectRoads = value;
+                AutoConnectRoadsChanged?.Invoke(this, EventArgs.Empty);
             }
         }
     }

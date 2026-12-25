@@ -66,6 +66,7 @@ public class EditorControlsPanel : INItializableWindow
     private XNACheckBox chkAutoLAT;
     private XNACheckBox chkOnlyPaintOnClearGround;
     private XNACheckBox chkDrawMapWideOverlay;
+    private XNACheckBox chkAutoConnectRoads;
 
     public override void Initialize()
     {
@@ -98,6 +99,17 @@ public class EditorControlsPanel : INItializableWindow
         chkDrawMapWideOverlay.CheckedChanged += ChkDrawMapWideOverlay_CheckedChanged;
         CheckForMapWideOverlay();
         editorState.MapWideOverlayExistsChanged += (s, e) => CheckForMapWideOverlay();
+
+        chkAutoConnectRoads = FindChild<XNACheckBox>(nameof(chkAutoConnectRoads), true);
+        if (chkAutoConnectRoads != null)
+        {
+            chkAutoConnectRoads.Checked = editorState.AutoConnectRoads;
+            chkAutoConnectRoads.CheckedChanged += (s, e) => editorState.AutoConnectRoads = chkAutoConnectRoads.Checked;
+            editorState.AutoConnectRoadsChanged += (s, e) => chkAutoConnectRoads.Checked = editorState.AutoConnectRoads;
+
+            if (!ConnectedTileAutoConnector.GetSupportedTypes(map).Any())
+                chkAutoConnectRoads.Disable();
+        }
 
         FindChild<EditorButton>("btnPlaceWaypoint").LeftClick += (s, e) => editorState.CursorAction = placeWaypointCursorAction;
         FindChild<EditorButton>("btnDeletionMode").LeftClick += (s, e) => editorState.CursorAction = deletionModeCursorAction;

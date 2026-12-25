@@ -199,6 +199,7 @@ public class ConnectedTile
 
         ExtraPriority = -iniSection.GetIntValue("ExtraPriority", IsStraight(ConnectionPoints) ? -1 : 0); // negated because sorting is in ascending order by default, but it's more intuitive to have larger numbers be more important
         DistanceModifier = iniSection.GetIntValue("DistanceModifier", IsDiagonal(ConnectionPoints) ? -3 : 0);
+        RecognizeOnly = iniSection.GetBooleanValue("RecognizeOnly", false);
     }
 
     /// <summary>
@@ -255,6 +256,11 @@ public class ConnectedTile
     /// A distance modifier added directly to the FScore. Use with caution!
     /// </summary>
     public int DistanceModifier { get; set; }
+
+    /// <summary>
+    /// Whether the tile is only recognized on the map and never placed by the editor on its own.
+    /// </summary>
+    public bool RecognizeOnly { get; }
 
     private bool IsStraight(TileConnectionPoint[] connectionPoints)
     {
@@ -336,20 +342,22 @@ public class ConnectedTileType
         var allowedTheaters = cliffSection.GetListValue("AllowedTheaters", ',', s => s);
 
         bool frontOnly = cliffSection.GetBooleanValue("FrontOnly", false);
+        bool autoConnect = cliffSection.GetBooleanValue("AutoConnect", false);
 
         Color? color = null;
         if (cliffSection.KeyExists("Color"))
             color = cliffSection.GetColorValue("Color", Microsoft.Xna.Framework.Color.White);
 
-        return new ConnectedTileType(iniFile, sectionName, cliffName, frontOnly, allowedTheaters, color);
+        return new ConnectedTileType(iniFile, sectionName, cliffName, frontOnly, autoConnect, allowedTheaters, color);
     }
 
-    private ConnectedTileType(IniFile iniFile, string iniName, string name, bool frontOnly, List<string> allowedTheaters, Color? color)
+    private ConnectedTileType(IniFile iniFile, string iniName, string name, bool frontOnly, bool autoConnect, List<string> allowedTheaters, Color? color)
     {
         IniName = iniName;
         Name = Translate(this, iniName, name);
         AllowedTheaters = allowedTheaters;
         FrontOnly = frontOnly;
+        AutoConnect = autoConnect;
         Color = color;
 
         Tiles = new List<ConnectedTile>();
@@ -373,6 +381,12 @@ public class ConnectedTileType
     public string IniName { get; }
     public string Name { get; }
     public bool FrontOnly { get; }
+
+    /// <summary>
+    /// Whether <see cref="ConnectedTileAutoConnector"/> can repair tiles of this type.
+    /// </summary>
+    public bool AutoConnect { get; }
+
     public Color? Color { get; set; }
     public List<string> AllowedTheaters { get; set; }
     public List<ConnectedTile> Tiles { get; }
