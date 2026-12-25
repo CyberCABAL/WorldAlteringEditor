@@ -14,11 +14,15 @@ public class MoveObjectMutation : Mutation
         this.movable = movable;
         oldPosition = movable.Position;
         this.newPosition = newPosition;
+
+        if (movable is Infantry infantry)
+            oldSubCell = infantry.SubCell;
     }
 
     private IMovable movable;
     private Point2D oldPosition;
     private Point2D newPosition;
+    private SubCell oldSubCell = SubCell.None;
 
     private void MoveObject(Point2D position)
     {
@@ -34,7 +38,7 @@ public class MoveObjectMutation : Mutation
                 MutationTarget.Map.MoveUnit((Unit)movable, position);
                 break;
             case RTTIType.Infantry:
-                MutationTarget.Map.MoveInfantry((Infantry)movable, position);
+                MutationTarget.Map.MoveInfantry((Infantry)movable, position, oldSubCell);
                 break;
             case RTTIType.Terrain:
                 MutationTarget.Map.MoveTerrainObject((TerrainObject)movable, position);
@@ -59,13 +63,11 @@ public class MoveObjectMutation : Mutation
 
     public override void Perform()
     {
-        // TODO handle sub-cell for infantry
         MoveObject(newPosition);
     }
 
     public override void Undo()
     {
-        // TODO handle sub-cell for infantry
         MoveObject(oldPosition);
     }
 }

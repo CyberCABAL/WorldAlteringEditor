@@ -324,6 +324,18 @@ public class MapTile : IsoMapPack5Tile
         return SubCell.None;
     }
 
+    /// <summary>
+    /// Returns the given sub-cell spot if it is free on this tile,
+    /// otherwise returns the first free spot.
+    /// </summary>
+    public SubCell GetFreeSubCellSpot(SubCell preferredSubCell)
+    {
+        if (preferredSubCell != SubCell.None && GetInfantryFromSubCellSpot(preferredSubCell) == null)
+            return preferredSubCell;
+
+        return GetFreeSubCellSpot();
+    }
+
     public Infantry GetInfantryFromSubCellSpot(SubCell subCell)
     {
         return Infantry[(int)subCell];
