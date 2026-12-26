@@ -34,6 +34,7 @@ public class KeyboardCommands
             ToggleOnlyPaintOnClear,
             ToggleMirroring,
             ToggleMapWideOverlay,
+            ToggleScriptedMoves,
             Toggle2DMode,
             ZoomIn,
             ZoomOut,
@@ -142,6 +143,7 @@ public class KeyboardCommands
     public KeyboardCommand ToggleMirroring { get; } = new KeyboardCommand("ToggleMirroring", Translate("KeyboardCommands.ToggleMirroring", "Toggle Mirroring"), new KeyboardCommandInput(Keys.M, KeyboardModifiers.Ctrl));
     public KeyboardCommand ToggleOnlyPaintOnClear { get; } = new KeyboardCommand("ToggleOnlyPaintOnClear", Translate("KeyboardCommands.ToggleOnlyPaintOnClear", "Toggle Only Paint on Clear"), new KeyboardCommandInput(Keys.O, KeyboardModifiers.Ctrl));
     public KeyboardCommand ToggleMapWideOverlay { get; } = new KeyboardCommand("ToggleMapWideOverlay", Translate("KeyboardCommands.ToggleMapWideOverlay", "Toggle Map-Wide Overlay"), new KeyboardCommandInput(Keys.F2, KeyboardModifiers.None));
+    public KeyboardCommand ToggleScriptedMoves { get; } = new KeyboardCommand("ToggleScriptedMoves", Translate("KeyboardCommands.ToggleScriptedMoves", "Toggle Scripted Moves"), new KeyboardCommandInput(Keys.F3, KeyboardModifiers.None));
     public KeyboardCommand Toggle2DMode { get; } = new KeyboardCommand("Toggle2DMode", Translate("KeyboardCommands.Toggle2DMode", "Toggle 2D Mode"), new KeyboardCommandInput(Keys.D, KeyboardModifiers.Shift));
     public KeyboardCommand ZoomIn { get; } = new KeyboardCommand("ZoomIn", Translate("KeyboardCommands.ZoomIn", "Zoom In"), new KeyboardCommandInput(Keys.OemPlus, KeyboardModifiers.Ctrl));
     public KeyboardCommand ZoomOut { get; } = new KeyboardCommand("ZoomOut", Translate("KeyboardCommands.ZoomOut", "Zoom Out"), new KeyboardCommandInput(Keys.OemMinus, KeyboardModifiers.Ctrl));

@@ -23,6 +23,8 @@ public class EditorState
     public event EventHandler DrawMapWideOverlayChanged;
     public event EventHandler HighlightImpassableCellsChanged;
     public event EventHandler HighlightIceGrowthChanged;
+    public event EventHandler ShowScriptedMovesChanged;
+    public event EventHandler SelectedScriptedMoveChanged;
     public event EventHandler BrushSizeChanged;
     public event EventHandler CircularBrushChanged;
     public event EventHandler MarbleMadnessChanged;
@@ -221,6 +223,39 @@ public class EditorState
             {
                 _highlightIceGrowth = value;
                 HighlightIceGrowthChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether arrows on the map show where scripts send their teams.
+    /// </summary>
+    public bool ShowScriptedMoves
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                SelectedScriptedMove = null;
+                ShowScriptedMovesChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The scripted move that the user has selected on the map. Null if none is selected.
+    /// </summary>
+    public SelectedScriptedMove? SelectedScriptedMove
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                SelectedScriptedMoveChanged?.Invoke(this, EventArgs.Empty);
             }
         }
     }

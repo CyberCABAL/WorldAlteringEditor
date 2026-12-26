@@ -262,8 +262,7 @@ public class WindowController : XNAWindowController
                 break;
 
             case Script script when map.Scripts.Contains(script):
-                ScriptsWindow.Open();
-                ScriptsWindow.SelectScript(script, reveal: true);
+                OpenScript(script);
                 break;
 
             case AITriggerType aiTrigger when map.AITriggerTypes.Contains(aiTrigger):
@@ -312,10 +311,12 @@ public class WindowController : XNAWindowController
         TaskForcesWindow.SelectTaskForce(e.TaskForce, reveal: true);
     }
 
-    private void TeamTypesWindow_ScriptOpened(object sender, ScriptEventArgs e)
+    private void TeamTypesWindow_ScriptOpened(object sender, ScriptEventArgs e) => OpenScript(e.Script);
+
+    public void OpenScript(Script script)
     {
         ScriptsWindow.Open();
-        ScriptsWindow.SelectScript(e.Script, reveal: true);
+        ScriptsWindow.SelectScript(script, reveal: true);
     }
 
     public override void Clear()

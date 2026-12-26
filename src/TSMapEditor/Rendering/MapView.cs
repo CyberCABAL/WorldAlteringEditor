@@ -1,4 +1,4 @@
-using MapEditorLibrary;
+﻿using MapEditorLibrary;
 using MapEditorLibrary.GameMath;
 using MapEditorLibrary.Graphics;
 using MapEditorLibrary.Models;
@@ -44,6 +44,8 @@ public interface IMapView
 /// </summary>
 public class MapView : IMapView, IMapScreenCropper
 {
+    private const int ScriptedMoveArrowHeadLength = 14;
+
     private sealed class ScreenCropRequest : IDisposable
     {
         public ScreenCropRequest(
@@ -593,6 +595,9 @@ public class MapView : IMapView, IMapScreenCropper
         Map.HouseColorChanged += (s, e) => InvalidateMap();
         EditorState.HighlightImpassableCellsChanged += (s, e) => InvalidateMap();
         EditorState.HighlightIceGrowthChanged += (s, e) => InvalidateMap();
+        EditorState.ShowScriptedMovesChanged += (s, e) => windowManager.RequestRedraw();
+        EditorState.SelectedScriptedMoveChanged += (s, e) => windowManager.RequestRedraw();
+        Map.ScriptingChanged += (s, e) => windowManager.RequestRedraw();
         EditorState.DrawMapWideOverlayChanged += (s, e) => MapWideOverlay.Enabled = EditorState.DrawMapWideOverlay;
         EditorState.MarbleMadnessChanged += (s, e) => InvalidateMapForMinimap();
         EditorState.Is2DModeChanged += (s, e) => InvalidateMapForMinimap();
@@ -2042,6 +2047,126 @@ public class MapView : IMapView, IMapScreenCropper
         }
     }
 
+    /// <summary>
+    /// The area of the view that shows the name of the selected scripted move's script. Null if no name is shown.
+    /// </summary>
+    public Rectangle? SelectedScriptNameArea { get; private set; }
+
+    /// <summary>
+    /// Returns the visible arrows of all moves that scripts order.
+    /// The arrows are in view coordinates to keep them readable on all zoom levels.
+    /// </summary>
+    private List<(ScriptedMove Move, List<Script> Scripts, Vector2 Start, Vector2 End)> GetScriptedMoveArrows()
+    {
+        var viewArea = new Rectangle(0, 0, Width, Height);
+        var arrows = new List<(ScriptedMove Move, List<Script> Scripts, Vector2 Start, Vector2 End)>();
+
+        foreach (var (move, scripts) in ScriptedMoves.GetMoves(Map))
+        {
+            Vector2 start = CellToView(move.Start);
+            Vector2 end = CellToView(move.End);
+
+            var bounds = new Rectangle((int)Math.Min(start.X, end.X), (int)Math.Min(start.Y, end.Y),
+                (int)Math.Abs(end.X - start.X), (int)Math.Abs(end.Y - start.Y));
+            bounds.Inflate(ScriptedMoveArrowHeadLength, ScriptedMoveArrowHeadLength);
+
+            if (!viewArea.Intersects(bounds))
+                continue;
+
+            // Start and end close to the edges of the cells to keep the numbers of waypoints readable.
+            // The edges are where the line has crossed half a cell, counted on both axes together.
+            Vector2 line = end - start;
+            float lengthInCells = (Math.Abs(line.X) / Constants.CellSizeX + Math.Abs(line.Y) / Constants.CellSizeY) / (float)Camera.ZoomLevel;
+            Vector2 margin = line * (0.4f / lengthInCells);
+
+            arrows.Add((move, scripts, start + margin, end - margin));
+        }
+
+        return arrows;
+    }
+
+    private void DrawScriptedMoves()
+    {
+        const float ArrowHeadAngle = 0.4f;
+        const int NameDistanceFromArrow = 14;
+
+        // Tunnels use green and orange arrows
+        var arrowColor = new Color(0, 225, 255);
+        var selectedArrowColor = new Color(225, 255, 255);
+        Color outlineColor = Color.Black * 0.8f;
+
+        var arrows = GetScriptedMoveArrows();
+
+        // Draw all outlines first so that they do not cover other arrows
+        foreach (var arrow in arrows)
+            RendererExtensions.DrawArrow(arrow.Start, arrow.End, outlineColor, ArrowHeadAngle, ScriptedMoveArrowHeadLength, 4);
+
+        foreach (var arrow in arrows)
+            RendererExtensions.DrawArrow(arrow.Start, arrow.End, arrowColor, ArrowHeadAngle, ScriptedMoveArrowHeadLength, 2);
+
+        if (EditorState.SelectedScriptedMove is not SelectedScriptedMove selected)
+            return;
+
+        // The arrow can be outside of the view, and edits can remove the selected move
+        int selectedIndex = arrows.FindIndex(arrow => arrow.Move == selected.Move && arrow.Scripts.Contains(selected.Script));
+        if (selectedIndex < 0)
+            return;
+
+        var selectedArrow = arrows[selectedIndex];
+        RendererExtensions.DrawArrow(selectedArrow.Start, selectedArrow.End, selectedArrowColor, ArrowHeadAngle, ScriptedMoveArrowHeadLength, 2);
+
+        string name = selected.Count > 1 ? $"{selected.Script.Name} ({selected.Number}/{selected.Count})" : selected.Script.Name;
+        Vector2 nameSize = Renderer.GetTextDimensions(name, Constants.UIBoldFont);
+        Vector2 clickedPoint = Vector2.Lerp(selectedArrow.Start, selectedArrow.End, selected.ClickPosition);
+        int width = (int)nameSize.X + Constants.UIHorizontalSpacing * 2;
+        var nameArea = new Rectangle((int)clickedPoint.X - width / 2, (int)clickedPoint.Y - NameDistanceFromArrow - Constants.UIButtonHeight,
+            width, Constants.UIButtonHeight);
+
+        Renderer.FillRectangle(nameArea, outlineColor);
+        Renderer.DrawRectangle(nameArea, arrowColor);
+        Renderer.DrawString(name, Constants.UIBoldFont,
+            new Vector2(nameArea.X + Constants.UIHorizontalSpacing, nameArea.Y + (int)(nameArea.Height - nameSize.Y) / 2), selectedArrowColor);
+
+        SelectedScriptNameArea = nameArea;
+    }
+
+    /// <summary>
+    /// Returns the scripted moves at the given point of the view. If several scripts make the same move,
+    /// or moves in the opposite direction, all of them are returned.
+    /// </summary>
+    public List<SelectedScriptedMove> GetScriptedMovesAt(Point viewPoint)
+    {
+        const float MaxDistance = 6f;
+
+        if (!EditorState.ShowScriptedMoves)
+            return [];
+
+        var point = viewPoint.ToVector2();
+
+        var closestArrows = GetScriptedMoveArrows()
+            .Select(arrow =>
+            {
+                Vector2 line = arrow.End - arrow.Start;
+                float position = Math.Clamp(Vector2.Dot(point - arrow.Start, line) / line.LengthSquared(), 0f, 1f);
+                float distance = Vector2.Distance(point, arrow.Start + line * position);
+                return (arrow.Move, arrow.Scripts, arrow.End, Position: position, Distance: MathF.Round(distance, 1));
+            })
+            .Where(arrow => arrow.Distance <= MaxDistance)
+            .GroupBy(arrow => arrow.Distance)
+            .MinBy(group => group.Key);
+
+        if (closestArrows == null)
+            return [];
+
+        // Start with the move whose end is the closest
+        var moves = closestArrows
+            .OrderBy(arrow => Vector2.Distance(point, arrow.End))
+            .SelectMany(arrow => arrow.Scripts.Select(script => (arrow.Move, Script: script, arrow.Position)))
+            .ToList();
+
+        return moves.Select((move, index) => new SelectedScriptedMove(move.Move, move.Script, move.Position, index + 1, moves.Count)).ToList();
+    }
+
     private void DrawMirroringGuides()
     {
         if (!EditorState.MirroringEnabled)
@@ -2114,6 +2239,15 @@ public class MapView : IMapView, IMapScreenCropper
 
     private Vector2 ToView(Vector2 world) => (world - Camera.TopLeftPoint.ToXNAVector()) * (float)Camera.ZoomLevel;
 
+    private Vector2 CellToView(Point2D cell)
+    {
+        Point2D world = EditorState.Is2DMode
+            ? CellMath.CellCenterPointFromCellCoords(cell, Map)
+            : CellMath.CellCenterPointFromCellCoords_3D(cell, Map);
+
+        return ToView(world.ToXNAVector());
+    }
+
     private void DrawMirroredPreview(IEnumerable<(Point2D Cell, bool CanPlace)> preview)
     {
         var halfCell = new Vector2(Constants.CellSizeX, Constants.CellSizeY) * ((float)Camera.ZoomLevel / 2);
@@ -2124,10 +2258,7 @@ public class MapView : IMapView, IMapScreenCropper
 
         foreach (var target in preview)
         {
-            Point2D world = EditorState.Is2DMode
-                ? CellMath.CellCenterPointFromCellCoords(target.Cell, Map)
-                : CellMath.CellCenterPointFromCellCoords_3D(target.Cell, Map);
-            Vector2 center = ToView(world.ToXNAVector());
+            Vector2 center = CellToView(target.Cell);
 
             if (center.X < -halfCell.X || center.X > Width + halfCell.X ||
                 center.Y < -halfCell.Y || center.Y > Height + halfCell.Y)
@@ -2179,6 +2310,10 @@ public class MapView : IMapView, IMapScreenCropper
                     Camera.ScaleIntWithZoom(mapRenderTarget.Width),
                     Camera.ScaleIntWithZoom(mapRenderTarget.Height - Constants.MapYBaseline)));
             }
+
+            SelectedScriptNameArea = null;
+            if (EditorState.ShowScriptedMoves)
+                DrawScriptedMoves();
 
             DrawMirroringGuides();
 

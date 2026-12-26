@@ -19,6 +19,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using TSMapEditor.Rendering;
 using TSMapEditor.Settings;
+using TSMapEditor.UI.Controls;
 using TSMapEditor.UI.Windows;
 
 namespace TSMapEditor.UI;
@@ -160,6 +161,10 @@ public class MapUI : XNAControl, ICursorActionTarget, IMutationTarget, IMapScree
 
     private MapView mapView;
 
+    /// <summary>
+    /// Opens the script of the selected scripted move. Shown next to the script's name on the map.
+    /// </summary>
+    private EditorButton btnOpenScript;
 
     public void AddRefreshPoint(Point2D point, int size = 1) => mapView.AddRefreshPoint(point, size);
 
@@ -211,6 +216,28 @@ public class MapUI : XNAControl, ICursorActionTarget, IMutationTarget, IMapScree
         windowController.RenderResolutionChanged += WindowController_RenderResolutionChanged;
 
         mapView.Initialize();
+
+        btnOpenScript = new EditorButton(WindowManager);
+        btnOpenScript.Name = nameof(btnOpenScript);
+        btnOpenScript.Width = 30;
+        btnOpenScript.Text = "->";
+        btnOpenScript.LeftClick += (s, e) => windowController.OpenScript(EditorState.SelectedScriptedMove.Value.Script);
+        AddChild(btnOpenScript);
+        btnOpenScript.Disable();
+    }
+
+    private void RefreshOpenScriptButton()
+    {
+        if (mapView.SelectedScriptNameArea is Rectangle nameArea)
+        {
+            btnOpenScript.X = nameArea.Right;
+            btnOpenScript.Y = nameArea.Y;
+            btnOpenScript.Enable();
+        }
+        else
+        {
+            btnOpenScript.Disable();
+        }
     }
 
     private void WindowController_RenderResolutionChanged(object sender, EventArgs e) => SetControlSize();
@@ -543,7 +570,13 @@ public class MapUI : XNAControl, ICursorActionTarget, IMutationTarget, IMapScree
         else
         {
             var cursorPoint = GetCursorPoint();
-            if (cursorPoint == lastClickedPoint)
+
+            if (CursorAction == null && HandleScriptedMoveClick(cursorPoint))
+            {
+                // Clicks on arrows are never the first half of a double-click on an object
+                lastClickedPoint = new Point(-1, -1);
+            }
+            else if (cursorPoint == lastClickedPoint)
             {
                 HandleDoubleClick();
             }
@@ -556,14 +589,42 @@ public class MapUI : XNAControl, ICursorActionTarget, IMutationTarget, IMapScree
         base.OnLeftClick(inputEventArgs);
     }
 
+    private bool HasVisibleWaypointUnderCursor()
+        => tileUnderCursor != null && tileUnderCursor.Waypoints.Count > 0 &&
+            (EditorState.RenderObjectFlags & RenderObjectFlags.Waypoints) == RenderObjectFlags.Waypoints;
+
+    /// <summary>
+    /// Selects the scripted move under the cursor.
+    /// Clicking an arrow again cycles through all scripts that make the move.
+    /// </summary>
+    /// <returns>True if there is a scripted move, or the name of the selected one, under the cursor.</returns>
+    private bool HandleScriptedMoveClick(Point cursorPoint)
+    {
+        if (mapView.SelectedScriptNameArea?.Contains(cursorPoint) == true)
+            return true;
+
+        // Double-clicking opens the options of objects and waypoints, so they take priority over arrows
+        bool isObjectUnderCursor = HasVisibleWaypointUnderCursor() || (tileUnderCursor != null && tileUnderCursor.HasTechno());
+        List<SelectedScriptedMove> moves = isObjectUnderCursor ? [] : mapView.GetScriptedMovesAt(cursorPoint);
+
+        if (moves.Count == 0)
+        {
+            EditorState.SelectedScriptedMove = null;
+            return false;
+        }
+
+        SelectedScriptedMove? selected = EditorState.SelectedScriptedMove;
+        int selectedIndex = moves.FindIndex(move => move.Move == selected?.Move && move.Script == selected?.Script);
+        EditorState.SelectedScriptedMove = moves[(selectedIndex + 1) % moves.Count];
+        return true;
+    }
+
     private void HandleDoubleClick()
     {
         if (tileUnderCursor != null && CursorAction == null)
         {
             // Objects take priority over waypoints on the same cell, unless Ctrl is held down
-            if (tileUnderCursor.Waypoints.Count > 0 &&
-                (EditorState.RenderObjectFlags & RenderObjectFlags.Waypoints) == RenderObjectFlags.Waypoints &&
-                (Keyboard.IsCtrlHeldDown() || !tileUnderCursor.HasTechno()))
+            if (HasVisibleWaypointUnderCursor() && (Keyboard.IsCtrlHeldDown() || !tileUnderCursor.HasTechno()))
             {
                 windowController.WaypointOptionsWindow.Open(tileUnderCursor.Waypoints);
                 return;
@@ -809,6 +870,7 @@ public class MapUI : XNAControl, ICursorActionTarget, IMutationTarget, IMapScree
 
         mapView.DrawOnMinimap();
 
+        RefreshOpenScriptButton();
         base.Draw(gameTime);
     }
 

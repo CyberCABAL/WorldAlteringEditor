@@ -177,6 +177,7 @@ class TopBarMenu : EditorPanel
         AddSpacing(viewContextMenu);
         viewContextMenu.AddItem(Translate(this, "View.ToggleImpassableCells", "Toggle Impassable Cells"), () => mapUI.EditorState.HighlightImpassableCells = !mapUI.EditorState.HighlightImpassableCells, null, null, null);
         viewContextMenu.AddItem(Translate(this, "View.ToggleIceGrowthPreview", "Toggle IceGrowth Preview"), () => mapUI.EditorState.HighlightIceGrowth = !mapUI.EditorState.HighlightIceGrowth, null, null, null);
+        viewContextMenu.AddItem(Translate(this, "View.ToggleScriptedMoves", "Toggle Scripted Moves"), ToggleScriptedMoves, null, null, null, KeyboardCommands.Instance.ToggleScriptedMoves.GetKeyDisplayString);
         viewContextMenu.AddItem(Translate(this, "View.ToggleExtraGraphicsIn2DMode", "Toggle Extra Graphics in 2D Mode"), ToggleExtraGraphicsIn2DMode, null, null, null);
         AddSpacing(viewContextMenu);
         viewContextMenu.AddItem(Translate(this, "View.ViewMinimap", "View Minimap"), () => windowController.MinimapWindow.Open());
@@ -293,6 +294,7 @@ class TopBarMenu : EditorPanel
 
         quickSearch.Triggered += (s, e) => windowController.QuickSearchWindow.Open();
         KeyboardCommands.Instance.ConfigureCopiedObjects.Triggered += (s, e) => windowController.CopiedEntryTypesWindow.Open();
+        KeyboardCommands.Instance.ToggleScriptedMoves.Triggered += (s, e) => ToggleScriptedMoves();
         KeyboardCommands.Instance.GenerateTerrain.Triggered += (s, e) => EnterTerrainGenerator();
         KeyboardCommands.Instance.ConfigureTerrainGenerator.Triggered += (s, e) => windowController.TerrainGeneratorConfigWindow.Open();
         KeyboardCommands.Instance.Paint.Triggered += (s, e) => windowController.PaintingWindow.Open();
@@ -465,6 +467,8 @@ class TopBarMenu : EditorPanel
         new SmoothenIceScript().Perform(map);
         mapUI.InvalidateMapForMinimap();
     }
+
+    private void ToggleScriptedMoves() => mapUI.EditorState.ShowScriptedMoves = !mapUI.EditorState.ShowScriptedMoves;
 
     private void ToggleExtraGraphicsIn2DMode()
     {
