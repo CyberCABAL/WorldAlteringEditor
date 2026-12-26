@@ -33,6 +33,11 @@ public class ScriptListBoxItemTag
     public string Text { get; set; }
     public string Description { get; set; }
 
+    /// <summary>
+    /// The color of the description. If null, the default color is used.
+    /// </summary>
+    public Color? DescriptionColor { get; set; }
+
     public void Process(int maxWidth, int fontIndex)
     {
         DescriptionLines.Clear();
@@ -154,13 +159,14 @@ public class ScriptActionListBox : EditorListBox
         }
         else
         {
+            Color descriptionColor = tag.DescriptionColor ?? UISettings.ActiveSettings.SubtleTextColor;
             string text = tag.Text + " ";
             int width = (int)Renderer.MeasureString(text, FontIndex).X;
             DrawStringWithShadow(text, FontIndex, new Vector2(x, y), UISettings.ActiveSettings.AltColor);
-            DrawStringWithShadow(tag.DescriptionLines[0], FontIndex, new Vector2(x + width, y), UISettings.ActiveSettings.SubtleTextColor);
+            DrawStringWithShadow(tag.DescriptionLines[0], FontIndex, new Vector2(x + width, y), descriptionColor);
             for (int i = 1; i < tag.DescriptionLines.Count; i++)
             {
-                DrawStringWithShadow(tag.DescriptionLines[i], FontIndex, new Vector2(x, y + (i * LineHeight)), UISettings.ActiveSettings.SubtleTextColor);
+                DrawStringWithShadow(tag.DescriptionLines[i], FontIndex, new Vector2(x, y + (i * LineHeight)), descriptionColor);
             }
         }
     }
@@ -209,6 +215,9 @@ public class ScriptsWindow : INItializableWindow, IOpenable
     private EditorButton btnGoToTarget;
     private XNALabel lblActionDescriptionValue;
     private XNADropDown ddScriptColor;
+    private XNALabel lblSelectedScript;
+    private XNALabel lblScriptColor;
+    private LinkedValueContextMenu linkedValueContextMenu;
 
     private SelectScriptActionWindow selectScriptActionWindow;
     private SelectScriptActionPresetOptionWindow selectScriptActionPresetOptionWindow;
@@ -216,6 +225,7 @@ public class ScriptsWindow : INItializableWindow, IOpenable
 
     private SelectBuildingTargetWindow selectBuildingTargetWindow;
     private SelectAnimationWindow selectAnimationWindow;
+    private SelectScriptWindow selectMainScriptWindow;
 
     private Script editedScript;
 
@@ -253,6 +263,8 @@ public class ScriptsWindow : INItializableWindow, IOpenable
         btnGoToTarget = FindChild<EditorButton>(nameof(btnGoToTarget));
         lblActionDescriptionValue = FindChild<XNALabel>(nameof(lblActionDescriptionValue));
         ddScriptColor = FindChild<XNADropDown>(nameof(ddScriptColor));
+        lblSelectedScript = FindChild<XNALabel>(nameof(lblSelectedScript));
+        lblScriptColor = FindChild<XNALabel>(nameof(lblScriptColor));
 
         ddScriptColor.AddItem(Translate(this, "HouseColor", "House Color"));
         UIHelpers.AddColorOptionsToDropDown(Script.SupportedColors, ddScriptColor);
@@ -290,14 +302,31 @@ public class ScriptsWindow : INItializableWindow, IOpenable
 
         var scriptContextMenu = new EditorContextMenu(WindowManager);
         scriptContextMenu.Name = nameof(scriptContextMenu);
-        scriptContextMenu.Width = lbScriptTypes.Width;
-        scriptContextMenu.AddItem(Translate(this, "ViewReferences", "View References"), ShowScriptReferences);
+        scriptContextMenu.AddItem(Translate(this, "ViewReferences", "View References"), ShowScriptReferences, null, () => !IsMultiSelection());
+        scriptContextMenu.AddItem(Translate(this, "CloneToNextWaypoint", "Clone to Next Waypoint"), () => CloneScript(isLinkedCopy: false, useNextWaypoint: true), null, () => !IsMultiSelection());
+        scriptContextMenu.AddItem(Translate(this, "CreateLinkedCopy", "Create Linked Copy"), () => CloneScript(isLinkedCopy: true, useNextWaypoint: false), null, () => !IsMultiSelection());
+        scriptContextMenu.AddItem(Translate(this, "LinkedCopyToNextWaypoint", "Linked Copy to Next Waypoint"), () => CloneScript(isLinkedCopy: true, useNextWaypoint: true), null, () => !IsMultiSelection());
+        scriptContextMenu.AddItem(Translate(this, "LinkTo", "Link to..."), () => selectMainScriptWindow.Open(editedScript.LinkedMain));
+        scriptContextMenu.AddItem(Translate(this, "GoToMain", "Go to Main Script"), () => SelectScript(editedScript.LinkedMain, reveal: true), null, () => !IsMultiSelection() && editedScript.LinkedMain != null);
+        scriptContextMenu.AddItem(Translate(this, "Unlink", "Unlink"), UnlinkSelectedScripts, null, () => GetSelectedScripts().Exists(script => script.LinkedMain != null));
+        int maxTextWidth = (int)scriptContextMenu.Items.Max(item => Renderer.MeasureString(item.Text, scriptContextMenu.FontIndex).X);
+        scriptContextMenu.Width = Math.Max(lbScriptTypes.Width, maxTextWidth + Constants.UIEmptySideSpace * 2);
         AddChild(scriptContextMenu);
 
+        linkedValueContextMenu = new LinkedValueContextMenu(WindowManager);
+        linkedValueContextMenu.Name = nameof(linkedValueContextMenu);
+        AddChild(linkedValueContextMenu);
+
+        lblScriptColor.RightClick += (_, _) => OpenColorContextMenu();
+        ddScriptColor.RightClick += (_, _) => OpenColorContextMenu();
+        lblParameterDescription.RightClick += (_, _) => OpenParameterContextMenu();
+        tbParameterValue.RightClick += (_, _) => OpenParameterContextMenu();
+
+        lbScriptTypes.AllowMultiSelect = true;
         lbScriptTypes.AllowRightClickUnselect = false;
         lbScriptTypes.RightClick += (s, e) =>
         {
-            lbScriptTypes.SelectedIndex = lbScriptTypes.HoveredIndex;
+            lbScriptTypes.SelectHoveredItem();
             if (editedScript != null)
                 scriptContextMenu.Open(GetCursorPoint());
         };
@@ -319,11 +348,16 @@ public class ScriptsWindow : INItializableWindow, IOpenable
         var animationWindowDarkeningPanel = DarkeningPanel.InitializeAndAddToParentControlWithChild(WindowManager, Parent, selectAnimationWindow);
         animationWindowDarkeningPanel.Hidden += AnimationWindowDarkeningPanel_Hidden;
 
+        selectMainScriptWindow = new SelectScriptWindow(WindowManager, map);
+        var selectMainScriptDarkeningPanel = DarkeningPanel.InitializeAndAddToParentControlWithChild(WindowManager, Parent, selectMainScriptWindow);
+        selectMainScriptDarkeningPanel.Hidden += SelectMainScriptDarkeningPanel_Hidden;
+
         selTypeOfAction.MouseLeftDown += SelTypeOfAction_MouseLeftDown;
 
         FindChild<EditorButton>("btnAddScript").LeftClick += BtnAddScript_LeftClick;
         FindChild<EditorButton>("btnDeleteScript").LeftClick += BtnDeleteScript_LeftClick;
-        FindChild<EditorButton>("btnCloneScript").LeftClick += BtnCloneScript_LeftClick;
+        FindChild<EditorButton>("btnCloneScript").LeftClick += (_, _) => CloneScript(isLinkedCopy: false, useNextWaypoint: Keyboard.IsShiftHeldDown());
+        FindChild<EditorButton>("btnCreateLinkedCopy").LeftClick += (_, _) => CloneScript(isLinkedCopy: true, useNextWaypoint: Keyboard.IsShiftHeldDown());
         FindChild<EditorButton>("btnAddAction").LeftClick += BtnAddAction_LeftClick;
         FindChild<EditorButton>("btnDeleteAction").LeftClick += BtnDeleteAction_LeftClick;
         FindChild<EditorButton>("btnInsertAction").LeftClick += (_, _) => InsertAction();
@@ -340,7 +374,9 @@ public class ScriptsWindow : INItializableWindow, IOpenable
         actionListContextMenu.AddItem(Translate(this, "MoveDown", "Move Down"), MoveActionDown, () => editedScript != null && lbActions.SelectedItem != null && lbActions.SelectedIndex < lbActions.Items.Count - 1);
         actionListContextMenu.AddItem(Translate(this, "CloneAction", "Clone Action"), CloneAction, () => editedScript != null && lbActions.SelectedItem != null);
         actionListContextMenu.AddItem(Translate(this, "InsertNewAction", "Insert New Action Here"), InsertAction, () => editedScript != null && lbActions.SelectedItem != null);
-        actionListContextMenu.AddItem(Translate(this, "DeleteAction", "Delete Action"), ActionListContextMenu_Delete, () => editedScript != null && lbActions.SelectedItem != null);
+        actionListContextMenu.AddItem(Translate(this, "DeleteAction", "Delete Action"), DeleteAction, () => editedScript != null && lbActions.SelectedItem != null);
+        actionListContextMenu.AddItem(Translate("LinkedCopies.ResetToMain", "Use Value of Main"), ResetParameterToMain, IsSelectedParameterOverridden, () => editedScript.LinkedMain != null);
+        actionListContextMenu.AddItem(Translate("LinkedCopies.ApplyToMain", "Apply Value to Main"), ApplyParameterToMain, IsSelectedParameterOverridden, () => editedScript.LinkedMain != null);
         AddChild(actionListContextMenu);
 
         lbActions.AllowRightClickUnselect = false;
@@ -356,7 +392,7 @@ public class ScriptsWindow : INItializableWindow, IOpenable
 
         if (selectAnimationWindow.SelectedObject != null)
         {
-            editedScript.Actions[lbActions.SelectedIndex].Argument = selectAnimationWindow.SelectedObject.Index;
+            SetSelectedActionArgument(selectAnimationWindow.SelectedObject.Index);
             RefreshParameterEntryText();
         }
     }
@@ -377,11 +413,14 @@ public class ScriptsWindow : INItializableWindow, IOpenable
         if (editedScript == null || lbActions.SelectedItem == null || lbActions.SelectedIndex <= 0)
             return;
 
-        int viewTop = lbActions.ViewTop;
-        editedScript.Actions.Swap(lbActions.SelectedIndex - 1, lbActions.SelectedIndex);
-        EditScript(editedScript);
-        lbActions.SelectedIndex--;
-        lbActions.ViewTop = viewTop;
+        EditActionList(() =>
+        {
+            int viewTop = lbActions.ViewTop;
+            editedScript.Actions.Swap(lbActions.SelectedIndex - 1, lbActions.SelectedIndex);
+            HandleActionListChanged();
+            lbActions.SelectedIndex--;
+            lbActions.ViewTop = viewTop;
+        });
     }
 
     private void MoveActionDown()
@@ -389,18 +428,80 @@ public class ScriptsWindow : INItializableWindow, IOpenable
         if (editedScript == null || lbActions.SelectedItem == null || lbActions.SelectedIndex >= editedScript.Actions.Count - 1)
             return;
 
-        int viewTop = lbActions.ViewTop;
-        editedScript.Actions.Swap(lbActions.SelectedIndex, lbActions.SelectedIndex + 1);
-        EditScript(editedScript);
-        lbActions.SelectedIndex++;
-        lbActions.ViewTop = viewTop;
+        EditActionList(() =>
+        {
+            int viewTop = lbActions.ViewTop;
+            editedScript.Actions.Swap(lbActions.SelectedIndex, lbActions.SelectedIndex + 1);
+            HandleActionListChanged();
+            lbActions.SelectedIndex++;
+            lbActions.ViewTop = viewTop;
+        });
     }
+
+    /// <summary>
+    /// Runs an operation that changes which actions the edited script has.
+    /// The actions of a linked copy always follow its main script, so it needs to be unlinked first.
+    /// </summary>
+    private void EditActionList(Action editOperation)
+    {
+        if (editedScript.LinkedMain == null)
+        {
+            editOperation();
+            return;
+        }
+
+        var messageBox = EditorMessageBox.Show(WindowManager,
+            Translate(this, "ActionsAreLinked.Title", "Linked copy"),
+            string.Format(Translate(this, "ActionsAreLinked.Description", "'{0}' is a linked copy, so its actions follow the main script '{1}'." + Environment.NewLine + Environment.NewLine +
+                "To change the actions of all linked copies, change them in the main script." + Environment.NewLine + Environment.NewLine +
+                "Do you want to unlink '{0}' and change only its own actions?"),
+                editedScript.Name, editedScript.LinkedMain.Name),
+            MessageBoxButtons.YesNo);
+
+        messageBox.YesClickedAction = _ =>
+        {
+            UnlinkScript();
+
+            // The script is unselected if the list filter hides it
+            if (editedScript != null)
+                editOperation();
+        };
+    }
+
+    private void HandleActionListChanged()
+    {
+        ScriptLinks.SyncCopies(map.Scripts, editedScript);
+        EditScript(editedScript);
+    }
+
+    private void SetSelectedActionArgument(int argument)
+    {
+        ScriptLinks.SetArgument(map.Scripts, editedScript, editedScript.Actions[lbActions.SelectedIndex], argument);
+        RefreshSelectedActionText();
+    }
+
+    private void RefreshSelectedActionText()
+    {
+        ScriptActionEntry entry = editedScript.Actions[lbActions.SelectedIndex];
+        (string text, string description) = GetActionEntryText(lbActions.SelectedIndex, entry);
+        lbActions.UpdateItemTag(lbActions.SelectedIndex, text, description);
+        lbActions.TagFromItem(lbActions.SelectedIndex).DescriptionColor = GetActionDescriptionColor(entry);
+        lblParameterDescription.TextColor = LinkedValueContextMenu.GetLabelColor(editedScript.LinkedMain != null, entry.IsArgumentOverridden);
+    }
+
+    private static Color? GetActionDescriptionColor(ScriptActionEntry entry) =>
+        entry.IsArgumentOverridden ? LinkedValueContextMenu.OverriddenValueColor : null;
 
     private void CloneAction()
     {
         if (editedScript == null || lbActions.SelectedItem == null)
             return;
 
+        EditActionList(CloneSelectedAction);
+    }
+
+    private void CloneSelectedAction()
+    {
         int viewTop = lbActions.ViewTop;
         int index = lbActions.SelectedIndex + 1;
 
@@ -423,7 +524,7 @@ public class ScriptsWindow : INItializableWindow, IOpenable
         }
 
         editedScript.Actions.Insert(index, clonedEntry);
-        EditScript(editedScript);
+        HandleActionListChanged();
         lbActions.SelectedIndex = index;
         lbActions.ViewTop = viewTop;
     }
@@ -433,19 +534,48 @@ public class ScriptsWindow : INItializableWindow, IOpenable
         if (editedScript == null || lbActions.SelectedItem == null)
             return;
 
-        isAddingAction = true;
-        insertIndex = lbActions.SelectedIndex;
-        selectScriptActionWindow.Open(null);
+        EditActionList(() =>
+        {
+            isAddingAction = true;
+            insertIndex = lbActions.SelectedIndex;
+            selectScriptActionWindow.Open(null);
+        });
     }
 
-    private void ActionListContextMenu_Delete()
+    private void DeleteAction()
+    {
+        if (editedScript == null || lbActions.SelectedItem == null)
+            return;
+
+        EditActionList(() =>
+        {
+            int copyCount = ScriptLinks.GetCopies(map.Scripts, editedScript).Count;
+
+            if (copyCount == 0 || Keyboard.IsShiftHeldDown())
+            {
+                DeleteSelectedAction();
+                return;
+            }
+
+            var messageBox = EditorMessageBox.Show(WindowManager,
+                Translate(this, "DeleteLinkedAction.Title", "Confirm"),
+                string.Format(Translate(this, "DeleteLinkedAction.Description", "This also deletes the action from all linked copies of '{0}' (number of copies: {1})." + Environment.NewLine + Environment.NewLine +
+                    "Are you sure you wish to delete the action?" + Environment.NewLine + Environment.NewLine +
+                    "(You can hold Shift to skip this confirmation dialog.)"),
+                    editedScript.Name, copyCount),
+                MessageBoxButtons.YesNo);
+            messageBox.YesClickedAction = _ => DeleteSelectedAction();
+        });
+    }
+
+    private void DeleteSelectedAction()
     {
         if (editedScript == null || lbActions.SelectedItem == null)
             return;
 
         int viewTop = lbActions.ViewTop;
         editedScript.Actions.RemoveAt(lbActions.SelectedIndex);
-        EditScript(editedScript);
+        HandleActionListChanged();
         lbActions.ViewTop = viewTop;
     }
 
@@ -591,12 +721,21 @@ public class ScriptsWindow : INItializableWindow, IOpenable
         }
         else
         {
+            string description = string.Format(Translate(this, "DeleteConfirm.Description", "Are you sure you wish to delete '{0}'?" + Environment.NewLine + Environment.NewLine +
+                "You'll need to manually fix any TeamTypes using the Script." + Environment.NewLine + Environment.NewLine +
+                "(You can hold Shift to skip this confirmation dialog.)"),
+                editedScript.Name);
+
+            List<Script> copies = ScriptLinks.GetCopies(map.Scripts, editedScript);
+            if (copies.Count > 0)
+            {
+                description += Environment.NewLine + Environment.NewLine +
+                    string.Format(Translate("LinkedCopies.DeleteMain", "Its linked copies stay (number of copies: {0}). '{1}' becomes their new main."), copies.Count, copies[0].Name);
+            }
+
             var messageBox = EditorMessageBox.Show(WindowManager,
                 Translate(this, "DeleteConfirm.Title", "Confirm"),
-                string.Format(Translate(this, "DeleteConfirm.Description", "Are you sure you wish to delete '{0}'?" + Environment.NewLine + Environment.NewLine +
-                    "You'll need to manually fix any TeamTypes using the Script." + Environment.NewLine + Environment.NewLine +
-                    "(You can hold Shift to skip this confirmation dialog.)"), 
-                    editedScript.Name),
+                description,
                 MessageBoxButtons.YesNo);
             messageBox.YesClickedAction = _ => DeleteScript();
         }
@@ -617,15 +756,181 @@ public class ScriptsWindow : INItializableWindow, IOpenable
         RefreshSelectedScript();
     }
 
-    private void BtnCloneScript_LeftClick(object sender, EventArgs e)
+    /// <param name="useNextWaypoint">Whether the new script uses the next waypoint of the map
+    /// instead of the waypoint that the edited script uses.</param>
+    private void CloneScript(bool isLinkedCopy, bool useNextWaypoint)
     {
         if (editedScript == null)
             return;
 
-        var newScript = editedScript.Clone(map.GetNewUniqueInternalId());
+        Waypoint nextWaypoint = null;
+        int[] usedWaypoints = editedScript.Actions.Where(IsWaypointAction).Select(entry => entry.Argument).Distinct().ToArray();
+
+        if (useNextWaypoint)
+        {
+            if (usedWaypoints.Length != 1)
+            {
+                notificationManager.AddNotification(string.Format(Translate(this, "NoSingleWaypoint",
+                    "'{0}' cannot be cloned to the next waypoint, because it does not use exactly one waypoint."), editedScript.Name));
+                return;
+            }
+
+            nextWaypoint = map.Waypoints.Where(waypoint => waypoint.Identifier > usedWaypoints[0]).MinBy(waypoint => waypoint.Identifier);
+
+            if (nextWaypoint == null)
+            {
+                notificationManager.AddNotification(string.Format(Translate(this, "NoNextWaypoint",
+                    "'{0}' cannot be cloned to the next waypoint, because the map has no waypoint above {1}."), editedScript.Name, usedWaypoints[0]));
+                return;
+            }
+        }
+
+        string iniName = map.GetNewUniqueInternalId();
+        Script newScript = isLinkedCopy ? ScriptLinks.CreateCopy(editedScript, iniName) : editedScript.Clone(iniName);
+
+        if (useNextWaypoint)
+        {
+            newScript.Name = Helpers.GetNameForClone(editedScript.Name, usedWaypoints[0], nextWaypoint.Identifier);
+
+            foreach (ScriptActionEntry entry in newScript.Actions.Where(IsWaypointAction))
+                ScriptLinks.SetArgument(map.Scripts, newScript, entry, nextWaypoint.Identifier);
+        }
+
         map.Scripts.Add(newScript);
         ListScripts();
         SelectScript(newScript, reveal: true);
+    }
+
+    private bool IsWaypointAction(ScriptActionEntry entry) => GetScriptAction(entry.Action)?.ParamType == TriggerParamType.Waypoint;
+
+    private List<Script> GetSelectedScripts() => lbScriptTypes.GetSelectedItems().ConvertAll(item => (Script)item.Tag);
+
+    private bool IsMultiSelection() => lbScriptTypes.GetSelectedItems().Count > 1;
+
+    private void UnlinkScript()
+    {
+        ScriptLinks.Unlink(editedScript);
+        RefreshLinks();
+    }
+
+    private void UnlinkSelectedScripts()
+    {
+        GetSelectedScripts().ForEach(ScriptLinks.Unlink);
+        RefreshLinks();
+    }
+
+    /// <summary>
+    /// Refreshes the window after the links of the edited script have changed.
+    /// </summary>
+    private void RefreshLinks()
+    {
+        RefreshScriptingData();
+        EditScript(editedScript);
+    }
+
+    private void SelectMainScriptDarkeningPanel_Hidden(object sender, EventArgs e)
+    {
+        Script selectedScript = selectMainScriptWindow.SelectedObject;
+
+        if (editedScript == null || selectedScript == null)
+            return;
+
+        // The main script of a linked copy cannot be a linked copy itself
+        Script main = selectedScript.LinkedMain ?? selectedScript;
+
+        List<Script> selectedScripts = GetSelectedScripts();
+        bool isOnlyMainSelected = selectedScripts.TrueForAll(script => script == main);
+
+        if (isOnlyMainSelected || !map.Scripts.Contains(main))
+        {
+            EditorMessageBox.Show(WindowManager,
+                Translate(this, "CannotLink.Title", "Cannot link script"),
+                string.Format(Translate(this, "CannotLink.Description", "'{0}' cannot be linked to '{1}'." + Environment.NewLine + Environment.NewLine +
+                    "A script can only be linked to another script of the map that is not one of its own linked copies."),
+                    editedScript.Name, selectedScript.Name),
+                MessageBoxButtons.OK);
+
+            return;
+        }
+
+        List<Script> scriptsToLink = selectedScripts.FindAll(script => script != main && script.LinkedMain != main);
+        string[] namesWithDifferentActions = scriptsToLink.Where(script => !ScriptLinks.HasSameActions(script, main)).Select(script => script.Name).ToArray();
+        string[] namesOfCopies = map.Scripts.Where(script => scriptsToLink.Contains(script.LinkedMain) && !scriptsToLink.Contains(script)).Select(script => script.Name).ToArray();
+
+        if (namesWithDifferentActions.Length == 0 && namesOfCopies.Length == 0)
+        {
+            LinkScripts(scriptsToLink, main);
+            return;
+        }
+
+        string description = string.Empty;
+
+        if (namesWithDifferentActions.Length > 0)
+        {
+            description = string.Format(Translate(this, "ConfirmLink.DifferentActions", "These scripts have different actions than '{0}': {1}" + Environment.NewLine +
+                "They will get the actions of '{0}', but keep their own values for the actions that both have."),
+                main.Name, UIHelpers.GetNameList(namesWithDifferentActions)) + Environment.NewLine + Environment.NewLine;
+        }
+
+        if (namesOfCopies.Length > 0)
+        {
+            description += string.Format(Translate(this, "ConfirmLink.HasCopies", "These linked copies will also be linked to '{0}': {1}"),
+                main.Name, UIHelpers.GetNameList(namesOfCopies)) + Environment.NewLine + Environment.NewLine;
+        }
+
+        var messageBox = EditorMessageBox.Show(WindowManager,
+            Translate(this, "ConfirmLink.Title", "Confirm"),
+            description + string.Format(Translate(this, "ConfirmLink.Question", "Do you want to link to '{0}'? Number of scripts: {1}"), main.Name, scriptsToLink.Count + namesOfCopies.Length),
+            MessageBoxButtons.YesNo);
+        messageBox.YesClickedAction = _ => LinkScripts(scriptsToLink, main);
+    }
+
+    private void LinkScripts(List<Script> scriptsToLink, Script main)
+    {
+        scriptsToLink.ForEach(script => ScriptLinks.LinkWithCopies(map.Scripts, script, main));
+        RefreshLinks();
+    }
+
+    private void OpenColorContextMenu()
+    {
+        if (editedScript?.LinkedMain == null)
+            return;
+
+        linkedValueContextMenu.Open(GetCursorPoint(), editedScript.IsColorOverridden,
+            () =>
+            {
+                ScriptLinks.ResetColor(editedScript);
+                RefreshLinks();
+            },
+            () =>
+            {
+                ScriptLinks.ApplyColorToMain(map.Scripts, editedScript);
+                RefreshLinks();
+            });
+    }
+
+    private void OpenParameterContextMenu()
+    {
+        if (editedScript?.LinkedMain == null || lbActions.SelectedItem == null)
+            return;
+
+        linkedValueContextMenu.Open(GetCursorPoint(), IsSelectedParameterOverridden(), ResetParameterToMain, ApplyParameterToMain);
+    }
+
+    private bool IsSelectedParameterOverridden() =>
+        editedScript != null && lbActions.SelectedItem != null && editedScript.Actions[lbActions.SelectedIndex].IsArgumentOverridden;
+
+    private void ResetParameterToMain()
+    {
+        ScriptLinks.ResetArgument(editedScript.Actions[lbActions.SelectedIndex]);
+        RefreshSelectedActionText();
+        LbActions_SelectedIndexChanged(this, EventArgs.Empty);
+    }
+
+    private void ApplyParameterToMain()
+    {
+        ScriptLinks.ApplyArgumentToMain(map.Scripts, editedScript, editedScript.Actions[lbActions.SelectedIndex]);
+        RefreshSelectedActionText();
     }
 
     private void BtnAddAction_LeftClick(object sender, EventArgs e)
@@ -633,19 +938,15 @@ public class ScriptsWindow : INItializableWindow, IOpenable
         if (editedScript == null)
             return;
 
-        isAddingAction = true;
-        insertIndex = -1;
-        selectScriptActionWindow.Open(null);
+        EditActionList(() =>
+        {
+            isAddingAction = true;
+            insertIndex = -1;
+            selectScriptActionWindow.Open(null);
+        });
     }
 
-    private void BtnDeleteAction_LeftClick(object sender, EventArgs e)
-    {
-        if (editedScript == null || lbActions.SelectedItem == null)
-            return;
-
-        editedScript.Actions.RemoveAt(lbActions.SelectedIndex);
-        EditScript(editedScript);
-    }
+    private void BtnDeleteAction_LeftClick(object sender, EventArgs e) => DeleteAction();
 
     private void TbName_TextChanged(object sender, EventArgs e)
     {
@@ -660,8 +961,9 @@ public class ScriptsWindow : INItializableWindow, IOpenable
 
     private void DdScriptColor_SelectedIndexChanged(object sender, EventArgs e)
     {
-        editedScript.EditorColor = ddScriptColor.SelectedIndex < 1 ? null : (string)ddScriptColor.SelectedItem.Tag;
-        lbScriptTypes.SelectedItem.TextColor = GetScriptColor(editedScript);
+        ScriptLinks.SetColor(map.Scripts, editedScript, ddScriptColor.SelectedIndex < 1 ? null : (string)ddScriptColor.SelectedItem.Tag);
+        lbScriptTypes.Items.ForEach(item => item.TextColor = GetScriptColor((Script)item.Tag));
+        RefreshLinkInfo();
     }
 
     private Color GetScriptColor(Script script) => map.GetScriptUIColor(script) ?? lbScriptTypes.DefaultItemColor;
@@ -671,10 +973,7 @@ public class ScriptsWindow : INItializableWindow, IOpenable
         if (lbActions.SelectedItem == null || editedScript == null)
             return;
 
-        ScriptActionEntry entry = editedScript.Actions[lbActions.SelectedIndex];
-        entry.Argument = tbParameterValue.Value;
-        (string text, string description) = GetActionEntryText(lbActions.SelectedIndex, entry);
-        lbActions.UpdateItemTag(lbActions.SelectedIndex, text, description);
+        SetSelectedActionArgument(tbParameterValue.Value);
     }
 
     private void TbParameterValue_MouseScrolled(object sender, InputEventArgs e)
@@ -685,9 +984,7 @@ public class ScriptsWindow : INItializableWindow, IOpenable
             return;
 
         ScriptActionEntry entry = editedScript.Actions[lbActions.SelectedIndex];
-        entry.Argument = Cursor.ScrollWheelValue > 0 ? entry.Argument - 1 : entry.Argument + 1;
-        (string text, string description) = GetActionEntryText(lbActions.SelectedIndex, entry);
-        lbActions.UpdateItemTag(lbActions.SelectedIndex, text, description);
+        SetSelectedActionArgument(Cursor.ScrollWheelValue > 0 ? entry.Argument - 1 : entry.Argument + 1);
 
         tbParameterValue.TextChanged -= TbParameterValue_TextChanged;
         ScriptAction action = map.EditorConfig.ScriptActions.GetValueOrDefault(entry.Action);
@@ -716,8 +1013,11 @@ public class ScriptsWindow : INItializableWindow, IOpenable
 
         ScriptAction scriptAction = map.EditorConfig.ScriptActions.GetValueOrDefault(entry.Action);
 
-        isAddingAction = false;
-        selectScriptActionWindow.Open(scriptAction);
+        EditActionList(() =>
+        {
+            isAddingAction = false;
+            selectScriptActionWindow.Open(scriptAction);
+        });
     }
 
     private ScriptActionEntry CreateNewScriptActionEntry(int actionId)
@@ -797,7 +1097,7 @@ public class ScriptsWindow : INItializableWindow, IOpenable
                     int viewTop = lbActions.ViewTop;
                     int index = lbActions.SelectedIndex;
                     editedScript.Actions.Insert(index, CreateNewScriptActionEntry(selectScriptActionWindow.SelectedObject.ID));
-                    EditScript(editedScript);
+                    HandleActionListChanged();
                     lbActions.SelectedIndex = index;
                     lbActions.ViewTop = viewTop;
                     insertIndex = -1;
@@ -805,7 +1105,7 @@ public class ScriptsWindow : INItializableWindow, IOpenable
                 else
                 {
                     editedScript.Actions.Add(CreateNewScriptActionEntry(selectScriptActionWindow.SelectedObject.ID));
-                    EditScript(editedScript);
+                    HandleActionListChanged();
                     lbActions.SelectedIndex = lbActions.Items.Count - 1;
                     lbActions.ScrollToBottom();
                 }
@@ -815,9 +1115,13 @@ public class ScriptsWindow : INItializableWindow, IOpenable
             else
             {
                 ScriptActionEntry entry = editedScript.Actions[lbActions.SelectedIndex];
-                entry.Action = selectScriptActionWindow.SelectedObject.ID;
-                (string text, string description) = GetActionEntryText(lbActions.SelectedIndex, entry);
-                lbActions.UpdateItemTag(lbActions.SelectedIndex, text, description);
+                ScriptAction newAction = selectScriptActionWindow.SelectedObject;
+
+                // Linked copies can keep their own parameters if they still mean the same, for example when changing Move to Patrol
+                bool keepOverrides = GetScriptAction(entry.Action)?.ParamType == newAction.ParamType;
+
+                ScriptLinks.SetAction(map.Scripts, editedScript, entry, newAction.ID, keepOverrides);
+                RefreshSelectedActionText();
             }
         }
 
@@ -859,6 +1163,7 @@ public class ScriptsWindow : INItializableWindow, IOpenable
             selTypeOfAction.Tag = null;
             tbParameterValue.Text = string.Empty;
             lblParameterDescription.Text = Translate(this, "ParameterDescriptionText", "Parameter:");
+            lblParameterDescription.TextColor = LinkedValueContextMenu.GetLabelColor(false, false);
             lblActionDescriptionValue.Text = string.Empty;
             btnGoToTarget.AllowClick = false;
             return;
@@ -877,6 +1182,7 @@ public class ScriptsWindow : INItializableWindow, IOpenable
         lblParameterDescription.Text = action == null ? 
             Translate(this, "ParameterDescriptionText", "Parameter:") :
             action.ParamDescription + ":";
+        lblParameterDescription.TextColor = LinkedValueContextMenu.GetLabelColor(editedScript.LinkedMain != null, entry.IsArgumentOverridden);
         lblActionDescriptionValue.Text = GetActionDescriptionFromIndex(entry.Action);
 
         string text = null;
@@ -1013,7 +1319,7 @@ public class ScriptsWindow : INItializableWindow, IOpenable
 
         var fittingItem = btnEditorPresetValues.ContextMenu.Items.Find(item => item.Text == entry.Argument.ToString());
         if (fittingItem == null)
-            fittingItem = btnEditorPresetValues.ContextMenu.Items.Find(item => item.Text.StartsWith(entry.Argument.ToString()));
+            fittingItem = btnEditorPresetValues.ContextMenu.Items.Find(item => item.Text.StartsWith(entry.Argument + " "));
 
         if (fittingItem != null)
             return fittingItem.Text;
@@ -1120,12 +1426,13 @@ public class ScriptsWindow : INItializableWindow, IOpenable
                 break;
         }
 
-        foreach (var script in sortedScripts)
+        foreach (var (script, isBelowMain) in UIHelpers.GroupLinkedCopies(sortedScripts.ToList(), script => script.LinkedMain))
         {
             lbScriptTypes.AddItem(new XNAListBoxItem() { 
                 Text = script.Name,
                 Tag = script,
-                TextColor = GetScriptColor(script)
+                TextColor = GetScriptColor(script),
+                TextXPadding = isBelowMain ? Constants.UIEmptySideSpace : 0
             });
         }
 
@@ -1140,6 +1447,7 @@ public class ScriptsWindow : INItializableWindow, IOpenable
 
         lbActions.Clear();
         lbActions.ViewTop = 0;
+        RefreshLinkInfo();
 
         if (editedScript == null)
         {
@@ -1150,6 +1458,7 @@ public class ScriptsWindow : INItializableWindow, IOpenable
             btnEditorPresetValues.ContextMenu.ClearItems();
             lblActionDescriptionValue.Text = string.Empty;
             lblParameterDescription.Text = Translate(this, "ParameterDescriptionText", "Parameter:");
+            lblParameterDescription.TextColor = LinkedValueContextMenu.GetLabelColor(false, false);
             ddScriptColor.SelectedIndex = -1;
             btnGoToTarget.AllowClick = false;
 
@@ -1161,7 +1470,7 @@ public class ScriptsWindow : INItializableWindow, IOpenable
         {
             var actionEntry = editedScript.Actions[i];
             (string text, string description) = GetActionEntryText(i, actionEntry);
-            lbActions.AddTaggedItem(new ScriptListBoxItemTag(actionEntry, text, description));
+            lbActions.AddTaggedItem(new ScriptListBoxItemTag(actionEntry, text, description) { DescriptionColor = GetActionDescriptionColor(actionEntry) });
         }
 
         ddScriptColor.SelectedIndex = ddScriptColor.Items.FindIndex(item => (string)item.Tag == editedScript.EditorColor);
@@ -1171,6 +1480,23 @@ public class ScriptsWindow : INItializableWindow, IOpenable
         LbActions_SelectedIndexChanged(this, EventArgs.Empty);
         ddScriptColor.SelectedIndexChanged += DdScriptColor_SelectedIndexChanged;
         lbActions.ScrollToSelectedElement();
+    }
+
+    /// <summary>
+    /// Shows whether the edited script is a linked copy or has linked copies.
+    /// </summary>
+    private void RefreshLinkInfo()
+    {
+        lblScriptColor.TextColor = LinkedValueContextMenu.GetLabelColor(editedScript?.LinkedMain != null, editedScript?.IsColorOverridden == true);
+
+        int copyCount = editedScript == null ? 0 : ScriptLinks.GetCopies(map.Scripts, editedScript).Count;
+
+        if (editedScript?.LinkedMain != null)
+            lblSelectedScript.Text = string.Format(Translate(this, "SelectedLinkedCopy", "Selected Script (linked copy of {0}):"), editedScript.LinkedMain.Name);
+        else if (copyCount > 0)
+            lblSelectedScript.Text = string.Format(Translate(this, "SelectedMain", "Selected Script (linked copies: {0}):"), copyCount);
+        else
+            lblSelectedScript.Text = Translate(this, "SelectedScript", "Selected Script:");
     }
 
     private (string text, string description) GetActionEntryText(int index, ScriptActionEntry entry)

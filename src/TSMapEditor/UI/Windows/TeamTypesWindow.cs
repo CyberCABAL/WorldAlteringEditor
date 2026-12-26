@@ -75,9 +75,18 @@ public class TeamTypesWindow : INItializableWindow, IOpenable
     private TeamType editedTeamType;
     private List<XNACheckBox> checkBoxes = new List<XNACheckBox>();
 
+    private XNALabel lblSelectedTeamType;
+    private LinkedValueContextMenu linkedValueContextMenu;
+
+    /// <summary>
+    /// The labels of the values that linked copies can take from their main TeamType, by value name.
+    /// </summary>
+    private readonly Dictionary<string, XNALabel> valueLabels = new Dictionary<string, XNALabel>();
+
     private SelectTaskForceWindow selectTaskForceWindow;
     private SelectScriptWindow selectScriptWindow;
     private SelectTagWindow selectTagWindow;
+    private SelectTeamTypeWindow selectMainTeamTypeWindow;
 
     private TeamTypeSortMode _teamTypeSortMode = TeamTypeSortMode.Name;
     private TeamTypeSortMode TeamTypeSortMode
@@ -121,6 +130,25 @@ public class TeamTypesWindow : INItializableWindow, IOpenable
 
         tbFilter.TextChanged += TbFilter_TextChanged;
 
+        lblSelectedTeamType = FindChild<XNALabel>(nameof(lblSelectedTeamType));
+        linkedValueContextMenu = new LinkedValueContextMenu(WindowManager);
+        linkedValueContextMenu.Name = nameof(linkedValueContextMenu);
+        AddChild(linkedValueContextMenu);
+
+        AddLinkableValue(nameof(TeamType.VeteranLevel), "lblVeteranLevel", ddVeteranLevel);
+        AddLinkableValue(nameof(TeamType.HouseType), "lblHouse", ddHouse);
+        AddLinkableValue(nameof(TeamType.Priority), "lblPriority", tbPriority);
+        AddLinkableValue(nameof(TeamType.Max), "lblMax", tbMax);
+        AddLinkableValue(nameof(TeamType.TechLevel), "lblTechLevel", tbTechLevel);
+        AddLinkableValue(nameof(TeamType.MindControlDecision), "lblMindControlDecision", ddMindControlDecision);
+        AddLinkableValue(nameof(TeamType.EditorColor), "lblTeamTypeColor", ddTeamTypeColor);
+        AddLinkableValue(nameof(TeamType.Group), "lblGroup", tbGroup);
+        AddLinkableValue(nameof(TeamType.Waypoint), "lblWaypoint", tbWaypoint);
+        AddLinkableValue(nameof(TeamType.TaskForce), "lblTaskForce", selTaskForce);
+        AddLinkableValue(nameof(TeamType.Script), "lblScript", selScript);
+        AddLinkableValue(nameof(TeamType.Tag), "lblTag", selTag);
+        AddLinkableValue(nameof(TeamType.TransportWaypoint), "lblTransportWaypoint", tbTransportWaypoint);
+
         var panelBooleans = FindChild<EditorPanel>("panelBooleans");
         AddBooleanProperties(panelBooleans);
 
@@ -129,18 +157,23 @@ public class TeamTypesWindow : INItializableWindow, IOpenable
         FindChild<EditorButton>("btnNewTeamType").LeftClick += BtnNewTeamType_LeftClick;
         FindChild<EditorButton>("btnDeleteTeamType").LeftClick += BtnDeleteTeamType_LeftClick;
         FindChild<EditorButton>("btnCloneTeamType").LeftClick += BtnCloneTeamType_LeftClick;
+        FindChild<EditorButton>("btnCreateLinkedCopy").LeftClick += (_, _) => CreateLinkedCopy();
 
         selectTaskForceWindow = new SelectTaskForceWindow(WindowManager, map);
         var taskForceDarkeningPanel = DarkeningPanel.InitializeAndAddToParentControlWithChild(WindowManager, Parent, selectTaskForceWindow);
-        taskForceDarkeningPanel.Hidden += (s, e) => SelectionWindow_ApplyEffect(w => editedTeamType.TaskForce = w.SelectedObject, selectTaskForceWindow);
+        taskForceDarkeningPanel.Hidden += (s, e) => SelectionWindow_ApplyEffect(nameof(TeamType.TaskForce), w => editedTeamType.TaskForce = w.SelectedObject, selectTaskForceWindow);
 
         selectScriptWindow = new SelectScriptWindow(WindowManager, map);
         var scriptDarkeningPanel = DarkeningPanel.InitializeAndAddToParentControlWithChild(WindowManager, Parent, selectScriptWindow);
-        scriptDarkeningPanel.Hidden += (s, e) => SelectionWindow_ApplyEffect(w => editedTeamType.Script = w.SelectedObject, selectScriptWindow);
+        scriptDarkeningPanel.Hidden += (s, e) => SelectionWindow_ApplyEffect(nameof(TeamType.Script), w => editedTeamType.Script = w.SelectedObject, selectScriptWindow);
 
         selectTagWindow = new SelectTagWindow(WindowManager, map);
         var tagDarkeningPanel = DarkeningPanel.InitializeAndAddToParentControlWithChild(WindowManager, Parent, selectTagWindow);
-        tagDarkeningPanel.Hidden += (s, e) => SelectionWindow_ApplyEffect(w => editedTeamType.Tag = w.SelectedObject, selectTagWindow);
+        tagDarkeningPanel.Hidden += (s, e) => SelectionWindow_ApplyEffect(nameof(TeamType.Tag), w => editedTeamType.Tag = w.SelectedObject, selectTagWindow);
+
+        selectMainTeamTypeWindow = new SelectTeamTypeWindow(WindowManager, map);
+        var mainTeamTypeDarkeningPanel = DarkeningPanel.InitializeAndAddToParentControlWithChild(WindowManager, Parent, selectMainTeamTypeWindow);
+        mainTeamTypeDarkeningPanel.Hidden += SelectMainTeamTypeDarkeningPanel_Hidden;
 
         selTaskForce.MouseScrolled += SelTaskForce_MouseScrolled;
         selTaskForce.LeftClick += (s, e) => 
@@ -196,13 +229,18 @@ public class TeamTypesWindow : INItializableWindow, IOpenable
         var teamTypeContextMenu = new EditorContextMenu(WindowManager);
         teamTypeContextMenu.Name = nameof(teamTypeContextMenu);
         teamTypeContextMenu.Width = lbTeamTypes.Width;
-        teamTypeContextMenu.AddItem(Translate(this, "ViewReferences", "View References"), ShowTeamTypeReferences);
+        teamTypeContextMenu.AddItem(Translate(this, "ViewReferences", "View References"), ShowTeamTypeReferences, null, () => !IsMultiSelection());
+        teamTypeContextMenu.AddItem(Translate(this, "CreateLinkedCopy", "Create Linked Copy"), CreateLinkedCopy, null, () => !IsMultiSelection());
+        teamTypeContextMenu.AddItem(Translate(this, "LinkTo", "Link to..."), () => selectMainTeamTypeWindow.Open(editedTeamType.LinkedMain));
+        teamTypeContextMenu.AddItem(Translate(this, "GoToMain", "Go to Main TeamType"), () => SelectTeamType(editedTeamType.LinkedMain, reveal: true), null, () => !IsMultiSelection() && editedTeamType.LinkedMain != null);
+        teamTypeContextMenu.AddItem(Translate(this, "Unlink", "Unlink"), UnlinkSelectedTeamTypes, null, () => GetSelectedTeamTypes().Exists(teamType => teamType.LinkedMain != null));
         AddChild(teamTypeContextMenu);
 
+        lbTeamTypes.AllowMultiSelect = true;
         lbTeamTypes.AllowRightClickUnselect = false;
         lbTeamTypes.RightClick += (s, e) =>
         {
-            lbTeamTypes.SelectedIndex = lbTeamTypes.HoveredIndex;
+            lbTeamTypes.SelectHoveredItem();
             if (editedTeamType != null)
                 teamTypeContextMenu.Open(GetCursorPoint());
         };
@@ -218,7 +256,7 @@ public class TeamTypesWindow : INItializableWindow, IOpenable
         if (editedTeamType == null)
             return;
 
-        editedTeamType.Tag = UIHelpers.GetScrollItem(map.Tags, editedTeamType.Tag, Cursor, false);
+        ChangeValue(nameof(TeamType.Tag), () => editedTeamType.Tag = UIHelpers.GetScrollItem(map.Tags, editedTeamType.Tag, Cursor, false));
         EditTeamType(editedTeamType);
     }
 
@@ -229,7 +267,7 @@ public class TeamTypesWindow : INItializableWindow, IOpenable
         if (editedTeamType == null)
             return;
 
-        editedTeamType.Script = UIHelpers.GetScrollItem(map.Scripts, editedTeamType.Script, Cursor, true);
+        ChangeValue(nameof(TeamType.Script), () => editedTeamType.Script = UIHelpers.GetScrollItem(map.Scripts, editedTeamType.Script, Cursor, true));
         EditTeamType(editedTeamType);
     }
 
@@ -240,7 +278,7 @@ public class TeamTypesWindow : INItializableWindow, IOpenable
         if (editedTeamType == null)
             return;
 
-        editedTeamType.TaskForce = UIHelpers.GetScrollItem(map.TaskForces, editedTeamType.TaskForce, Cursor, true);
+        ChangeValue(nameof(TeamType.TaskForce), () => editedTeamType.TaskForce = UIHelpers.GetScrollItem(map.TaskForces, editedTeamType.TaskForce, Cursor, true));
         EditTeamType(editedTeamType);
     }
 
@@ -308,14 +346,14 @@ public class TeamTypesWindow : INItializableWindow, IOpenable
         TagOpened?.Invoke(this, new TagEventArgs(editedTeamType.Tag));
     }
 
-    private void SelectionWindow_ApplyEffect<T>(Action<T> action, T window)
+    private void SelectionWindow_ApplyEffect<T>(string valueName, Action<T> action, T window)
     {
         if (lbTeamTypes.SelectedItem == null || editedTeamType == null)
         {
             return;
         }
 
-        action(window);
+        ChangeValue(valueName, () => action(window));
         EditTeamType(editedTeamType);
     }
 
@@ -449,12 +487,21 @@ public class TeamTypesWindow : INItializableWindow, IOpenable
         }
         else
         {
+            string description = string.Format(Translate(this, "DeletionConfirmation.Description", "Are you sure you wish to delete '{0}'?" + Environment.NewLine + Environment.NewLine +
+                "You'll need to manually fix any Triggers and AITriggers using the TeamType." + Environment.NewLine + Environment.NewLine +
+                "(You can hold Shift to skip this confirmation dialog.)"),
+                editedTeamType.Name);
+
+            List<TeamType> copies = TeamTypeLinks.GetCopies(map.TeamTypes, editedTeamType);
+            if (copies.Count > 0)
+            {
+                description += Environment.NewLine + Environment.NewLine +
+                    string.Format(Translate("LinkedCopies.DeleteMain", "Its linked copies stay (number of copies: {0}). '{1}' becomes their new main."), copies.Count, copies[0].Name);
+            }
+
             var messageBox = EditorMessageBox.Show(WindowManager,
                 Translate(this, "DeletionConfirmation.Title", "Confirm"),
-                string.Format(Translate(this, "DeletionConfirmation.Description", "Are you sure you wish to delete '{0}'?" + Environment.NewLine + Environment.NewLine +
-                    "You'll need to manually fix any Triggers and AITriggers using the TeamType." + Environment.NewLine + Environment.NewLine +
-                    "(You can hold Shift to skip this confirmation dialog.)"),
-                    editedTeamType.Name),
+                description,
                 MessageBoxButtons.YesNo);
             messageBox.YesClickedAction = _ => DeleteTeamType();
         }
@@ -487,14 +534,161 @@ public class TeamTypesWindow : INItializableWindow, IOpenable
         if (editedTeamType == null)
             return;
 
+        AddAndSelectTeamType(editedTeamType.Clone(map.GetNewUniqueInternalId()));
+    }
+
+    private void CreateLinkedCopy()
+    {
+        if (editedTeamType == null)
+            return;
+
+        AddAndSelectTeamType(TeamTypeLinks.CreateCopy(editedTeamType, map.GetNewUniqueInternalId()));
+    }
+
+    private void AddAndSelectTeamType(TeamType newTeamType)
+    {
         map.TeamTypesChanged -= Map_TeamTypesChanged;
 
-        var newTeamType = editedTeamType.Clone(map.GetNewUniqueInternalId());
         map.AddTeamType(newTeamType);
         ListTeamTypes();
         SelectTeamType(newTeamType, reveal: true);
 
         map.TeamTypesChanged += Map_TeamTypesChanged;
+    }
+
+    private List<TeamType> GetSelectedTeamTypes() => lbTeamTypes.GetSelectedItems().ConvertAll(item => (TeamType)item.Tag);
+
+    private bool IsMultiSelection() => lbTeamTypes.GetSelectedItems().Count > 1;
+
+    private void UnlinkSelectedTeamTypes()
+    {
+        GetSelectedTeamTypes().ForEach(TeamTypeLinks.Unlink);
+        RefreshLinks();
+    }
+
+    /// <summary>
+    /// Refreshes the window after the links of the edited TeamType have changed.
+    /// </summary>
+    private void RefreshLinks()
+    {
+        RefreshScriptingData();
+        EditTeamType(editedTeamType);
+    }
+
+    private void SelectMainTeamTypeDarkeningPanel_Hidden(object sender, EventArgs e)
+    {
+        TeamType selectedTeamType = selectMainTeamTypeWindow.SelectedObject;
+
+        if (editedTeamType == null || selectedTeamType == null)
+            return;
+
+        // The main TeamType of a linked copy cannot be a linked copy itself
+        TeamType main = selectedTeamType.LinkedMain ?? selectedTeamType;
+
+        List<TeamType> selectedTeamTypes = GetSelectedTeamTypes();
+        bool isOnlyMainSelected = selectedTeamTypes.TrueForAll(teamType => teamType == main);
+
+        if (isOnlyMainSelected || !map.TeamTypes.Contains(main))
+        {
+            EditorMessageBox.Show(WindowManager,
+                Translate(this, "CannotLink.Title", "Cannot link TeamType"),
+                string.Format(Translate(this, "CannotLink.Description", "'{0}' cannot be linked to '{1}'." + Environment.NewLine + Environment.NewLine +
+                    "A TeamType can only be linked to another TeamType of the map that is not one of its own linked copies."),
+                    editedTeamType.Name, selectedTeamType.Name),
+                MessageBoxButtons.OK);
+
+            return;
+        }
+
+        List<TeamType> teamTypesToLink = selectedTeamTypes.FindAll(teamType => teamType != main && teamType.LinkedMain != main);
+        string[] namesOfCopies = map.TeamTypes.Where(teamType => teamTypesToLink.Contains(teamType.LinkedMain) && !teamTypesToLink.Contains(teamType)).Select(teamType => teamType.Name).ToArray();
+
+        if (namesOfCopies.Length == 0)
+        {
+            LinkTeamTypes(teamTypesToLink, main);
+            return;
+        }
+
+        var messageBox = EditorMessageBox.Show(WindowManager,
+            Translate(this, "ConfirmLink.Title", "Confirm"),
+            string.Format(Translate(this, "ConfirmLink.HasCopies", "These linked copies will also be linked to '{0}': {1}"),
+                main.Name, UIHelpers.GetNameList(namesOfCopies)) + Environment.NewLine + Environment.NewLine +
+            string.Format(Translate(this, "ConfirmLink.Question", "Do you want to link to '{0}'? Number of TeamTypes: {1}"), main.Name, teamTypesToLink.Count + namesOfCopies.Length),
+            MessageBoxButtons.YesNo);
+        messageBox.YesClickedAction = _ => LinkTeamTypes(teamTypesToLink, main);
+    }
+
+    private void LinkTeamTypes(List<TeamType> teamTypesToLink, TeamType main)
+    {
+        teamTypesToLink.ForEach(teamType => TeamTypeLinks.LinkWithCopies(map.TeamTypes, teamType, main));
+        RefreshLinks();
+    }
+
+    private void AddLinkableValue(string valueName, string labelName, XNAControl control)
+    {
+        var label = FindChild<XNALabel>(labelName);
+        valueLabels.Add(valueName, label);
+
+        label.RightClick += (_, _) => OpenLinkedValueContextMenu(valueName);
+        control.RightClick += (_, _) => OpenLinkedValueContextMenu(valueName);
+    }
+
+    private void OpenLinkedValueContextMenu(string valueName)
+    {
+        if (editedTeamType?.LinkedMain == null)
+            return;
+
+        linkedValueContextMenu.Open(GetCursorPoint(), editedTeamType.OverriddenValues.Contains(valueName),
+            () =>
+            {
+                TeamTypeLinks.ResetValue(editedTeamType, valueName);
+                RefreshLinks();
+            },
+            () =>
+            {
+                TeamTypeLinks.ApplyValueToMain(map.TeamTypes, editedTeamType, valueName);
+                RefreshLinks();
+            });
+    }
+
+    /// <summary>
+    /// Changes a value of the edited TeamType. In a linked copy, the value becomes an override.
+    /// In a main TeamType, the value is passed on to its linked copies.
+    /// </summary>
+    private void ChangeValue(string valueName, Action changeOperation)
+    {
+        object oldValue = TeamTypeLinks.GetValue(editedTeamType, valueName);
+        changeOperation();
+
+        if (Equals(oldValue, TeamTypeLinks.GetValue(editedTeamType, valueName)))
+            return;
+
+        TeamTypeLinks.HandleValueChanged(map.TeamTypes, editedTeamType, valueName);
+        lbTeamTypes.Items.ForEach(item => item.TextColor = ((TeamType)item.Tag).GetXNAColor());
+        RefreshLinkInfo();
+    }
+
+    /// <summary>
+    /// Shows whether the edited TeamType is a linked copy or has linked copies, and which values it takes from its main TeamType.
+    /// </summary>
+    private void RefreshLinkInfo()
+    {
+        bool isLinkedCopy = editedTeamType?.LinkedMain != null;
+
+        foreach (var (valueName, label) in valueLabels)
+            label.TextColor = LinkedValueContextMenu.GetLabelColor(isLinkedCopy, isLinkedCopy && editedTeamType.OverriddenValues.Contains(valueName));
+
+        foreach (XNACheckBox checkBox in checkBoxes)
+            checkBox.IdleColor = LinkedValueContextMenu.GetLabelColor(isLinkedCopy, isLinkedCopy && editedTeamType.OverriddenValues.Contains((string)checkBox.Tag));
+
+        int copyCount = editedTeamType == null ? 0 : TeamTypeLinks.GetCopies(map.TeamTypes, editedTeamType).Count;
+
+        if (isLinkedCopy)
+            lblSelectedTeamType.Text = string.Format(Translate(this, "SelectedLinkedCopy", "Selected TeamType (linked copy of {0}):"), editedTeamType.LinkedMain.Name);
+        else if (copyCount > 0)
+            lblSelectedTeamType.Text = string.Format(Translate(this, "SelectedMain", "Selected TeamType (linked copies: {0}):"), copyCount);
+        else
+            lblSelectedTeamType.Text = Translate(this, "SelectedTeamType", "Selected TeamType:");
     }
 
     private void TbFilter_TextChanged(object sender, EventArgs e) => RefreshListAndFollowSelection();
@@ -525,6 +719,7 @@ public class TeamTypesWindow : INItializableWindow, IOpenable
             var checkBox = new XNACheckBox(WindowManager);
             checkBox.Tag = teamTypeFlag.Name;
             checkBox.Text = teamTypeFlag.UIName;
+            checkBox.RightClick += (_, _) => OpenLinkedValueContextMenu(teamTypeFlag.Name);
             panelBooleans.AddChild(checkBox);
             checkBoxes.Add(checkBox);
 
@@ -601,13 +796,14 @@ public class TeamTypesWindow : INItializableWindow, IOpenable
                 break;
         }
 
-        foreach (var teamType in sortedTeamTypes)
+        foreach (var (teamType, isBelowMain) in UIHelpers.GroupLinkedCopies(sortedTeamTypes.ToList(), teamType => teamType.LinkedMain))
         {
             lbTeamTypes.AddItem(new XNAListBoxItem() 
             { 
                 Text = teamType.Name,
                 Tag = teamType,
-                TextColor = teamType.GetXNAColor() 
+                TextColor = teamType.GetXNAColor(),
+                TextXPadding = isBelowMain ? Constants.UIEmptySideSpace : 0
             });
         }
         
@@ -654,6 +850,7 @@ public class TeamTypesWindow : INItializableWindow, IOpenable
         checkBoxes.ForEach(chk => chk.CheckedChanged -= FlagCheckBox_CheckedChanged);
 
         editedTeamType = teamType;
+        RefreshLinkInfo();
 
         if (editedTeamType == null)
         {
@@ -738,76 +935,73 @@ public class TeamTypesWindow : INItializableWindow, IOpenable
     private void FlagCheckBox_CheckedChanged(object sender, EventArgs e)
     {
         var checkBox = (XNACheckBox)sender;
-        if (checkBox.Checked)
-            editedTeamType.EnableFlag((string)checkBox.Tag);
-        else
-            editedTeamType.DisableFlag((string)checkBox.Tag);
+        string flagName = (string)checkBox.Tag;
+
+        ChangeValue(flagName, () =>
+        {
+            if (checkBox.Checked)
+                editedTeamType.EnableFlag(flagName);
+            else
+                editedTeamType.DisableFlag(flagName);
+        });
     }
 
     private void TbWaypoint_TextChanged(object sender, EventArgs e)
     {
-        editedTeamType.Waypoint = Helpers.WaypointNumberToAlphabeticalString(tbWaypoint.Value);
+        ChangeValue(nameof(TeamType.Waypoint), () => editedTeamType.Waypoint = Helpers.WaypointNumberToAlphabeticalString(tbWaypoint.Value));
     }
 
     private void TbTransportWaypoint_TextChanged(object sender, EventArgs e)
     {
         if (Constants.IsRA2YR)
         {
-            editedTeamType.TransportWaypoint = Helpers.WaypointNumberToAlphabeticalString(tbTransportWaypoint.Value);
+            ChangeValue(nameof(TeamType.TransportWaypoint), () => editedTeamType.TransportWaypoint = Helpers.WaypointNumberToAlphabeticalString(tbTransportWaypoint.Value));
         }
     }
 
     private void DdTeamTypeColor_SelectedIndexChanged(object sender, EventArgs e)
     {
-        editedTeamType.EditorColor = ddTeamTypeColor.SelectedIndex < 1 ? null : (string)ddTeamTypeColor.SelectedItem.Tag;
-        lbTeamTypes.SelectedItem.TextColor = editedTeamType.GetXNAColor();
+        ChangeValue(nameof(TeamType.EditorColor), () => editedTeamType.EditorColor = ddTeamTypeColor.SelectedIndex < 1 ? null : (string)ddTeamTypeColor.SelectedItem.Tag);
     }
 
     private void TbGroup_TextChanged(object sender, EventArgs e)
     {
-        editedTeamType.Group = tbGroup.Value;
+        ChangeValue(nameof(TeamType.Group), () => editedTeamType.Group = tbGroup.Value);
     }
 
     private void TbTechLevel_TextChanged(object sender, EventArgs e)
     {
-        editedTeamType.TechLevel = tbTechLevel.Value;
+        ChangeValue(nameof(TeamType.TechLevel), () => editedTeamType.TechLevel = tbTechLevel.Value);
     }
 
     private void TbMax_TextChanged(object sender, EventArgs e)
     {
-        editedTeamType.Max = tbMax.Value;
+        ChangeValue(nameof(TeamType.Max), () => editedTeamType.Max = tbMax.Value);
     }
 
     private void TbPriority_TextChanged(object sender, EventArgs e)
     {
-        editedTeamType.Priority = tbPriority.Value;
+        ChangeValue(nameof(TeamType.Priority), () => editedTeamType.Priority = tbPriority.Value);
     }
 
     private void DdHouse_SelectedIndexChanged(object sender, EventArgs e)
     {
-        if (ddHouse.SelectedItem == null || ddHouse.SelectedIndex == 0)
-        {
-            editedTeamType.HouseType = null;
-        }
-        else
-        {
-            // Select with offset of -1 because the first item of ddHouse is <none>
-            editedTeamType.HouseType = map.GetHouseTypes()[ddHouse.SelectedIndex - 1];
-        }
+        // Select with offset of -1 because the first item of ddHouse is <none>
+        HouseType houseType = ddHouse.SelectedItem == null || ddHouse.SelectedIndex == 0 ? null : map.GetHouseTypes()[ddHouse.SelectedIndex - 1];
 
-        lbTeamTypes.SelectedItem.TextColor = editedTeamType.GetXNAColor();
+        ChangeValue(nameof(TeamType.HouseType), () => editedTeamType.HouseType = houseType);
     }
 
     private void DdVeteranLevel_SelectedIndexChanged(object sender, EventArgs e)
     {
-        editedTeamType.VeteranLevel = ddVeteranLevel.SelectedIndex + 1;
+        ChangeValue(nameof(TeamType.VeteranLevel), () => editedTeamType.VeteranLevel = ddVeteranLevel.SelectedIndex + 1);
     }
 
     private void DdMindControlDecision_SelectedIndexChanged(object sender, EventArgs e)
     {
         if (Constants.IsRA2YR)
         {
-            editedTeamType.MindControlDecision = ddMindControlDecision.SelectedIndex;
+            ChangeValue(nameof(TeamType.MindControlDecision), () => editedTeamType.MindControlDecision = ddMindControlDecision.SelectedIndex);
         }
     }
 

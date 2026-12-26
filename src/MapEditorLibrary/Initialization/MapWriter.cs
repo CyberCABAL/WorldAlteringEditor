@@ -295,6 +295,7 @@ public static class MapWriter
 
         iniFile.RemoveSection(sectionName);
         iniFile.RemoveSection(editorSectionName);            
+        ScriptLinks.WriteLinks(scripts, iniFile);
 
         if (scripts.Count == 0)
             return;
@@ -325,6 +326,7 @@ public static class MapWriter
 
         iniFile.RemoveSection(sectionName);
         iniFile.RemoveSection(editorSectionName);
+        TeamTypeLinks.WriteLinks(teamTypes, iniFile);
 
         if (teamTypes.Count == 0)
             return;

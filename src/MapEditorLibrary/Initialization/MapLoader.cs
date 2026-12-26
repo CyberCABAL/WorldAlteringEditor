@@ -1056,6 +1056,7 @@ public static class MapLoader
         Logger.Log("Reading ScriptTypes.");
 
         map.Scripts.ReadScripts(mapIni, AddMapLoadError);
+        ScriptLinks.ReadLinks(map.Scripts, mapIni);
 
         Logger.Log("ScriptTypes read successfully.");
     }
@@ -1072,6 +1073,7 @@ public static class MapLoader
             teamTypeFlags,
             AddMapLoadError,
             false);
+        TeamTypeLinks.ReadLinks(map.TeamTypes, mapIni);
 
         Logger.Log("TeamTypes read successfully.");
     }

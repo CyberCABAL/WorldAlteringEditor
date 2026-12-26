@@ -17,6 +17,18 @@ public class ScriptActionEntry
     public int Action { get; set; }
     public int Argument { get; set; }
 
+    /// <summary>
+    /// Editor-only. If the script is a linked copy, the entry of the main script that this entry follows.
+    /// See <see cref="ScriptLinks"/>.
+    /// </summary>
+    public ScriptActionEntry LinkedEntry { get; set; }
+
+    /// <summary>
+    /// Editor-only. If the script is a linked copy, whether this entry has its own parameter
+    /// instead of following the main script.
+    /// </summary>
+    public bool IsArgumentOverridden { get; set; }
+
     public static ScriptActionEntry ParseScriptActionEntry(string data)
     {
         string[] parts = data.Split(',');
@@ -32,10 +44,10 @@ public class ScriptActionEntry
         return new ScriptActionEntry() { Action = action, Argument = argument };
     }
 
-    public ScriptActionEntry Clone()
-    {
-        return (ScriptActionEntry)MemberwiseClone();
-    }
+    /// <summary>
+    /// Creates and returns a clone of this entry. The clone is not linked to another entry.
+    /// </summary>
+    public ScriptActionEntry Clone() => new ScriptActionEntry(Action, Argument);
 }
 
 public class Script : IIDContainer
@@ -88,7 +100,19 @@ public class Script : IIDContainer
     public List<ScriptActionEntry> Actions = new List<ScriptActionEntry>();
 
     /// <summary>
-    /// Creates and returns a clone of this script.
+    /// Editor-only. If this script is a linked copy, the script that it follows. Otherwise null.
+    /// See <see cref="ScriptLinks"/>.
+    /// </summary>
+    public Script LinkedMain { get; set; }
+
+    /// <summary>
+    /// Editor-only. If this script is a linked copy, whether it has its own editor color
+    /// instead of following the main script.
+    /// </summary>
+    public bool IsColorOverridden { get; set; }
+
+    /// <summary>
+    /// Creates and returns a clone of this script. The clone is not linked to another script.
     /// </summary>
     /// <param name="iniName">The INI name of the cloned script.</param>
     /// <returns>The created script.</returns>

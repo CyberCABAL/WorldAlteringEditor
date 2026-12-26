@@ -941,4 +941,21 @@ public static class Helpers
 
         return name + Translate("CloneName", " (Clone)");
     }
+
+    /// <summary>
+    /// Generates the name for a clone that uses a different number, such as another waypoint, than the original.
+    /// If the name contains the old number, it is replaced with the new one.
+    /// Otherwise, the name is the same as for a regular clone.
+    /// </summary>
+    public static string GetNameForClone(string name, int oldNumber, int newNumber)
+    {
+        string[] parts = name.Split(" ");
+        int index = Array.IndexOf(parts, oldNumber.ToString(CultureInfo.InvariantCulture));
+
+        if (index < 0)
+            return GetNameForClone(name);
+
+        parts[index] = newNumber.ToString(CultureInfo.InvariantCulture);
+        return string.Join(" ", parts);
+    }
 }

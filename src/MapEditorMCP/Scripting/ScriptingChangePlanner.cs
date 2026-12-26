@@ -1391,8 +1391,11 @@ internal sealed class ScriptingChangePlanner
                 throw new AggregateException("The scripting change and its rollback both failed.", applyException, rollbackException);
             }
 
+            UpdateLinkedCopies();
             throw;
         }
+
+        UpdateLinkedCopies();
 
         try
         {
@@ -1403,6 +1406,23 @@ internal sealed class ScriptingChangePlanner
             // The map change is already complete. A UI refresh failure must not make the caller
             // retry an operation that was successfully committed.
             Logger.Log("Failed to notify a scripting window after an MCP scripting change: " + ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Replacing or removing scripts and TeamTypes does not maintain the links of linked copies.
+    /// </summary>
+    private void UpdateLinkedCopies()
+    {
+        ScriptLinks.HandleReplaced(map.Scripts, scriptReplacements.Keys);
+        TeamTypeLinks.HandleReplaced(map.TeamTypes, teamTypeReplacements.Keys);
+
+        foreach (PendingDelete pendingDelete in deletes)
+        {
+            if (pendingDelete.Model is Script script && !map.Scripts.Contains(script))
+                ScriptLinks.HandleRemoved(map.Scripts, script);
+            else if (pendingDelete.Model is TeamType teamType && !map.TeamTypes.Contains(teamType))
+                TeamTypeLinks.HandleRemoved(map.TeamTypes, teamType);
         }
     }
 

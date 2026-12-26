@@ -45,6 +45,20 @@ public class TeamType : AbstractObject, IIDContainer, IHintable
     [INI(false)]
     public List<KeyValuePair<string, string>> UnknownKeys { get; private set; } = new List<KeyValuePair<string, string>>();
 
+    /// <summary>
+    /// Editor-only. If this TeamType is a linked copy, the TeamType that it follows. Otherwise null.
+    /// See <see cref="TeamTypeLinks"/>.
+    /// </summary>
+    [INI(false)]
+    public TeamType LinkedMain { get; set; }
+
+    /// <summary>
+    /// Editor-only. If this TeamType is a linked copy, the names of the values
+    /// that it does not take from the main TeamType.
+    /// </summary>
+    [INI(false)]
+    public HashSet<string> OverriddenValues { get; private set; } = new HashSet<string>();
+
     public bool IsFlagEnabled(string flagName) => EnabledTeamTypeFlags.Contains(flagName);
 
     public string GetDisplayName() => IsGlobalTeamType ? Translate("TeamTypes.Global", "(global) ") + Name : Name;
@@ -131,7 +145,7 @@ public class TeamType : AbstractObject, IIDContainer, IHintable
     }
 
     /// <summary>
-    /// Creates and returns a clone of this TeamType.
+    /// Creates and returns a clone of this TeamType. The clone is not linked to another TeamType.
     /// </summary>
     /// <param name="iniName">The INI name of the created TeamType.</param>
     public TeamType Clone(string iniName)
@@ -142,6 +156,8 @@ public class TeamType : AbstractObject, IIDContainer, IHintable
 
         clone.EnabledTeamTypeFlags = new List<string>(EnabledTeamTypeFlags);
         clone.UnknownKeys = new List<KeyValuePair<string, string>>(UnknownKeys);
+        clone.LinkedMain = null;
+        clone.OverriddenValues = new HashSet<string>();
 
         return clone;
     }

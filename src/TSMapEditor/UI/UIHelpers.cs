@@ -61,6 +61,41 @@ public static class UIHelpers
         listBox.ViewTop = Math.Clamp(elementY - (listBox.Height - listBox.LineHeight) / 2, 0, maxViewTop);
     }
 
+    /// <summary>
+    /// Moves linked copies right behind the element that they are linked to. Otherwise keeps the order of the elements.
+    /// A linked copy whose main element is not included stays where it is.
+    /// </summary>
+    /// <param name="getMain">Returns the main element of a linked copy, or null if the element is not a linked copy.</param>
+    /// <returns>The elements, and whether they directly belong to an element above them.</returns>
+    public static IEnumerable<(T Element, bool IsBelowMain)> GroupLinkedCopies<T>(IEnumerable<T> elements, Func<T, T> getMain) where T : class
+    {
+        var elementSet = new HashSet<T>(elements);
+        ILookup<T, T> copies = elements.Where(element => getMain(element) != null).ToLookup(getMain);
+
+        foreach (T element in elements)
+        {
+            T main = getMain(element);
+            if (main != null && elementSet.Contains(main))
+                continue;
+
+            yield return (element, false);
+
+            foreach (T copy in copies[element])
+                yield return (copy, true);
+        }
+    }
+
+    /// <summary>
+    /// Returns a text with the names of elements for use in messages. Long lists are shortened.
+    /// </summary>
+    public static string GetNameList(IReadOnlyCollection<string> names)
+    {
+        const int maxNames = 8;
+
+        string nameList = string.Join(", ", names.Take(maxNames));
+        return names.Count > maxNames ? nameList + $", ... (+{names.Count - maxNames})" : nameList;
+    }
+
     public static void AddColorOptionsToDropDown(NamedColor[] colors, XNADropDown dropDown)
     {
         foreach (var supportedColor in colors)

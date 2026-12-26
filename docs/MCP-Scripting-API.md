@@ -70,6 +70,10 @@ For example, an update is a complete replacement, not a patch:
 
 Copy every editable property from the latest browse result into `replacement`, changing only what the user requested. Omitted optional properties are cleared or reset to their documented defaults. Updates and deletes apply only to map-local editable elements; global elements and read-only reference sources may only be browsed, referenced, or guarded.
 
+## Linked copies
+
+Scripts and TeamTypes can be linked copies of another one, their main element. This only exists in the editor and is not part of the browse results. Updating a main element also changes its linked copies, except for values that they override, so their content hashes change as well. Browse them again before updating them. Updating a linked copy turns the values that differ from its main element into overrides. A linked Script that gets different actions is unlinked.
+
 ## Temporary references
 
 The server generates permanent INI IDs, so a caller cannot know the IDs of several related elements before creating them in one operation. A create can therefore have a request-scoped `TemporaryKey`, and another value in the same change set can reference it with `TemporaryKey` plus the expected element `Kind`.

@@ -905,6 +905,7 @@ public class Map : IMap
         Scripts.Remove(script);
         TeamTypes.FindAll(tt => tt.Script == script).ForEach(tt => tt.Script = null);
         LoadedINI.RemoveSection(script.ININame);
+        ScriptLinks.HandleRemoved(Scripts, script);
     }
 
     /// <summary>
@@ -945,6 +946,7 @@ public class Map : IMap
     {
         TeamTypes.Remove(teamType);
         LoadedINI.RemoveSection(teamType.ININame);
+        TeamTypeLinks.HandleRemoved(TeamTypes, teamType);
         TeamTypesChanged?.Invoke(this, EventArgs.Empty);
     }
 
