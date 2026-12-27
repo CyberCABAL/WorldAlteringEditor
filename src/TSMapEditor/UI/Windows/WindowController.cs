@@ -95,7 +95,7 @@ public class WindowController : XNAWindowController
         PlaceWaypointWindow = new PlaceWaypointWindow(WindowParentControl.WindowManager, map, cursorActionTarget.MutationManager, cursorActionTarget.MutationTarget);
         RegisterWindow(PlaceWaypointWindow);
 
-        WaypointOptionsWindow = new WaypointOptionsWindow(WindowParentControl.WindowManager, map, cursorActionTarget.MutationManager, cursorActionTarget.MutationTarget);
+        WaypointOptionsWindow = new WaypointOptionsWindow(WindowParentControl.WindowManager, map, cursorActionTarget.MutationManager, cursorActionTarget.MutationTarget, referenceListWindow);
         RegisterWindow(WaypointOptionsWindow);
 
         LocalVariablesWindow = new LocalVariablesWindow(WindowParentControl.WindowManager, map, referenceListWindow);
