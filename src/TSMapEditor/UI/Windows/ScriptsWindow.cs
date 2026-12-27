@@ -705,7 +705,15 @@ public class ScriptsWindow : INItializableWindow, IOpenable
         var newScript = new Script(map.GetNewUniqueInternalId()) { Name = "New script" };
         map.Scripts.Add(newScript);
         ListScripts();
-        SelectScript(newScript, reveal: true);
+        SelectScriptForNaming(newScript);
+    }
+
+    /// <summary>
+    /// Selects a new script and its name, so that the user can enter another name.
+    /// </summary>
+    public void SelectScriptForNaming(Script script)
+    {
+        SelectScript(script, reveal: true);
         WindowManager.SelectedControl = tbName;
         tbName.SetSelection(0, tbName.Text.Length);
     }
@@ -1364,9 +1372,7 @@ public class ScriptsWindow : INItializableWindow, IOpenable
             script = null;
 
         ListScripts();
-
-        if (script != null)
-            SelectScript(script);
+        SelectScript(script);
 
         if (lbScriptTypes.SelectedItem == null)
             EditScript(null);

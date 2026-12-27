@@ -14,7 +14,8 @@ public readonly record struct ScriptedMove(Point2D Start, Point2D End);
 /// </summary>
 public static class ScriptedMoves
 {
-    private const int JumpToLineActionIndex = 6;
+    public const int JumpToLineActionIndex = 6;
+
     private const int CreateTeamActionIndex = 4;
     private const int ReinforcementActionIndex = 7;
 

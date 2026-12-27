@@ -44,7 +44,6 @@ public interface IMapView
 /// </summary>
 public class MapView : IMapView, IMapScreenCropper
 {
-    private const int ScriptedMoveArrowHeadLength = 14;
 
     private sealed class ScreenCropRequest : IDisposable
     {
@@ -2052,12 +2051,11 @@ public class MapView : IMapView, IMapScreenCropper
 
     /// <summary>
     /// Returns the visible arrows of all moves that scripts order.
-    /// The arrows are in view coordinates to keep them readable on all zoom levels.
     /// </summary>
-    private List<(ScriptedMove Move, List<Script> Scripts, Vector2 Start, Vector2 End)> GetScriptedMoveArrows()
+    private List<(ScriptedMove Move, List<Script> Scripts, ScriptedMoveArrow Arrow)> GetScriptedMoveArrows()
     {
         var viewArea = new Rectangle(0, 0, Width, Height);
-        var arrows = new List<(ScriptedMove Move, List<Script> Scripts, Vector2 Start, Vector2 End)>();
+        var arrows = new List<(ScriptedMove Move, List<Script> Scripts, ScriptedMoveArrow Arrow)>();
 
         foreach (var (move, scripts) in ScriptedMoves.GetMoves(Map))
         {
@@ -2066,18 +2064,10 @@ public class MapView : IMapView, IMapScreenCropper
 
             var bounds = new Rectangle((int)Math.Min(start.X, end.X), (int)Math.Min(start.Y, end.Y),
                 (int)Math.Abs(end.X - start.X), (int)Math.Abs(end.Y - start.Y));
-            bounds.Inflate(ScriptedMoveArrowHeadLength, ScriptedMoveArrowHeadLength);
+            bounds.Inflate(ScriptedMoveArrow.HeadLength, ScriptedMoveArrow.HeadLength);
 
-            if (!viewArea.Intersects(bounds))
-                continue;
-
-            // Start and end close to the edges of the cells to keep the numbers of waypoints readable.
-            // The edges are where the line has crossed half a cell, counted on both axes together.
-            Vector2 line = end - start;
-            float lengthInCells = (Math.Abs(line.X) / Constants.CellSizeX + Math.Abs(line.Y) / Constants.CellSizeY) / (float)Camera.ZoomLevel;
-            Vector2 margin = line * (0.4f / lengthInCells);
-
-            arrows.Add((move, scripts, start + margin, end - margin));
+            if (viewArea.Intersects(bounds))
+                arrows.Add((move, scripts, ScriptedMoveArrow.Between(start, end, Camera.ZoomLevel)));
         }
 
         return arrows;
@@ -2085,22 +2075,11 @@ public class MapView : IMapView, IMapScreenCropper
 
     private void DrawScriptedMoves()
     {
-        const float ArrowHeadAngle = 0.4f;
         const int NameDistanceFromArrow = 14;
 
-        // Tunnels use green and orange arrows
-        var arrowColor = new Color(0, 225, 255);
-        var selectedArrowColor = new Color(225, 255, 255);
-        Color outlineColor = Color.Black * 0.8f;
-
         var arrows = GetScriptedMoveArrows();
-
-        // Draw all outlines first so that they do not cover other arrows
-        foreach (var arrow in arrows)
-            RendererExtensions.DrawArrow(arrow.Start, arrow.End, outlineColor, ArrowHeadAngle, ScriptedMoveArrowHeadLength, 4);
-
-        foreach (var arrow in arrows)
-            RendererExtensions.DrawArrow(arrow.Start, arrow.End, arrowColor, ArrowHeadAngle, ScriptedMoveArrowHeadLength, 2);
+        arrows.ForEach(arrow => arrow.Arrow.DrawOutline());
+        arrows.ForEach(arrow => arrow.Arrow.Draw(ScriptedMoveArrow.Color));
 
         if (EditorState.SelectedScriptedMove is not SelectedScriptedMove selected)
             return;
@@ -2110,8 +2089,8 @@ public class MapView : IMapView, IMapScreenCropper
         if (selectedIndex < 0)
             return;
 
-        var selectedArrow = arrows[selectedIndex];
-        RendererExtensions.DrawArrow(selectedArrow.Start, selectedArrow.End, selectedArrowColor, ArrowHeadAngle, ScriptedMoveArrowHeadLength, 2);
+        ScriptedMoveArrow selectedArrow = arrows[selectedIndex].Arrow;
+        selectedArrow.Draw(ScriptedMoveArrow.HighlightColor);
 
         string name = selected.Count > 1 ? $"{selected.Script.Name} ({selected.Number}/{selected.Count})" : selected.Script.Name;
         Vector2 nameSize = Renderer.GetTextDimensions(name, Constants.UIBoldFont);
@@ -2120,10 +2099,10 @@ public class MapView : IMapView, IMapScreenCropper
         var nameArea = new Rectangle((int)clickedPoint.X - width / 2, (int)clickedPoint.Y - NameDistanceFromArrow - Constants.UIButtonHeight,
             width, Constants.UIButtonHeight);
 
-        Renderer.FillRectangle(nameArea, outlineColor);
-        Renderer.DrawRectangle(nameArea, arrowColor);
+        Renderer.FillRectangle(nameArea, ScriptedMoveArrow.OutlineColor);
+        Renderer.DrawRectangle(nameArea, ScriptedMoveArrow.Color);
         Renderer.DrawString(name, Constants.UIBoldFont,
-            new Vector2(nameArea.X + Constants.UIHorizontalSpacing, nameArea.Y + (int)(nameArea.Height - nameSize.Y) / 2), selectedArrowColor);
+            new Vector2(nameArea.X + Constants.UIHorizontalSpacing, nameArea.Y + (int)(nameArea.Height - nameSize.Y) / 2), ScriptedMoveArrow.HighlightColor);
 
         SelectedScriptNameArea = nameArea;
     }
@@ -2144,10 +2123,11 @@ public class MapView : IMapView, IMapScreenCropper
         var closestArrows = GetScriptedMoveArrows()
             .Select(arrow =>
             {
-                Vector2 line = arrow.End - arrow.Start;
-                float position = Math.Clamp(Vector2.Dot(point - arrow.Start, line) / line.LengthSquared(), 0f, 1f);
-                float distance = Vector2.Distance(point, arrow.Start + line * position);
-                return (arrow.Move, arrow.Scripts, arrow.End, Position: position, Distance: MathF.Round(distance, 1));
+                (Vector2 start, Vector2 end) = arrow.Arrow;
+                Vector2 line = end - start;
+                float position = Math.Clamp(Vector2.Dot(point - start, line) / line.LengthSquared(), 0f, 1f);
+                float distance = Vector2.Distance(point, start + line * position);
+                return (arrow.Move, arrow.Scripts, End: end, Position: position, Distance: MathF.Round(distance, 1));
             })
             .Where(arrow => arrow.Distance <= MaxDistance)
             .GroupBy(arrow => arrow.Distance)

@@ -319,6 +319,15 @@ public class WindowController : XNAWindowController
         ScriptsWindow.SelectScript(script, reveal: true);
     }
 
+    /// <summary>
+    /// Opens a script that was just created and lets the user enter its name.
+    /// </summary>
+    public void OpenNewScript(Script script)
+    {
+        ScriptsWindow.Open();
+        ScriptsWindow.SelectScriptForNaming(script);
+    }
+
     public override void Clear()
     {
         // The modals aren't cleared by this, but UIManager.Kill() recursively kills all child controls,

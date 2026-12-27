@@ -42,6 +42,7 @@ public class EditorControlsPanel : INItializableWindow
         raiseCellsCursorAction = new RaiseCellsCursorAction(cursorActionTarget);
         lowerCellsCursorAction = new LowerCellsCursorAction(cursorActionTarget);
         flattenGroundCursorAction = new FlattenGroundCursorAction(cursorActionTarget);
+        drawScriptPathCursorAction = new DrawScriptPathCursorAction(cursorActionTarget, windowController);
     }
 
     private readonly Map map;
@@ -60,6 +61,7 @@ public class EditorControlsPanel : INItializableWindow
     private readonly RaiseCellsCursorAction raiseCellsCursorAction;
     private readonly LowerCellsCursorAction lowerCellsCursorAction;
     private readonly FlattenGroundCursorAction flattenGroundCursorAction;
+    private readonly DrawScriptPathCursorAction drawScriptPathCursorAction;
 
     private XNADropDown ddBrushSize;
     private XNACheckBox chkCircularBrush;
@@ -165,6 +167,15 @@ public class EditorControlsPanel : INItializableWindow
         var btnPaint = FindChild<EditorButton>("btnPaint", true);
         if (btnPaint != null)
             btnPaint.LeftClick += (s, e) => KeyboardCommands.Instance.Paint.DoTrigger();
+
+        var btnDrawScriptPath = FindChild<EditorButton>("btnDrawScriptPath", true);
+        if (btnDrawScriptPath != null)
+        {
+            btnDrawScriptPath.LeftClick += (s, e) => editorState.CursorAction = drawScriptPathCursorAction;
+
+            if (DrawScriptPathCursorAction.GetMoveActions(map).Count == 0)
+                btnDrawScriptPath.Disable();
+        }
 
         KeyboardCommands.Instance.NextBrushSize.Triggered += NextBrushSize_Triggered;
         KeyboardCommands.Instance.PreviousBrushSize.Triggered += PreviousBrushSize_Triggered;

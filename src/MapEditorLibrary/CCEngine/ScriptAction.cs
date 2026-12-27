@@ -1,4 +1,5 @@
-﻿using MapEditorLibrary.Models.Enums;
+﻿using MapEditorLibrary.Misc;
+using MapEditorLibrary.Models.Enums;
 using Rampastring.Tools;
 using System.Globalization;
 
@@ -40,6 +41,11 @@ public class ScriptAction
     public List<ScriptActionPresetOption> PresetOptions { get; } = new List<ScriptActionPresetOption>(0);
     public bool UseWindowSelection { get; set; } = false;
 
+    /// <summary>
+    /// Whether the user can draw paths on the map that use this action. Requires a waypoint as the parameter.
+    /// </summary>
+    public bool UseForDrawnPaths { get; set; } = false;
+
     public void ReadIniSection(IniFile iniFile, string sectionName)
     {
         var iniSection = iniFile.GetSection(sectionName);
@@ -54,6 +60,10 @@ public class ScriptAction
         {
             ParamType = result;
         }
+
+        UseForDrawnPaths = iniSection.GetBooleanValue(nameof(UseForDrawnPaths), UseForDrawnPaths);
+        if (UseForDrawnPaths && ParamType != TriggerParamType.Waypoint)
+            throw new INIConfigException($"ScriptAction {iniSection.SectionName} has {nameof(UseForDrawnPaths)}= enabled, but its {nameof(ParamType)}= is not {TriggerParamType.Waypoint}.");
 
         var optionsSection = iniSection;
         string extraDesc = string.Empty;

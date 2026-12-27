@@ -807,6 +807,19 @@ public class Map : IMap
         tile.Waypoints.Add(waypoint);
     }
 
+    /// <summary>
+    /// Returns all waypoint numbers that are not in use, in ascending order.
+    /// </summary>
+    /// <param name="skipMPStartingWaypoints">Whether to leave out the waypoints that are starting locations in multiplayer.</param>
+    public IEnumerable<int> GetAvailableWaypointNumbers(bool skipMPStartingWaypoints)
+    {
+        var usedNumbers = Waypoints.Select(waypoint => waypoint.Identifier).ToHashSet();
+        int first = skipMPStartingWaypoints ? Constants.MultiplayerMaxPlayers : 0;
+
+        return Enumerable.Range(first, Constants.MaxWaypoint - first)
+            .Where(number => !usedNumbers.Contains(number) && (Constants.IsRA2YR || number != Constants.TS_WAYPT_SPECIAL));
+    }
+
     public void RemoveWaypoint(Waypoint waypoint)
     {
         var tile = GetTile(waypoint.Position);

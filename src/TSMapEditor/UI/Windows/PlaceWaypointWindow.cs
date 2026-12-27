@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.Linq;
 using MapEditorLibrary;
 using MapEditorLibrary.GameMath;
 using MapEditorLibrary.Models;
@@ -133,14 +134,6 @@ public class PlaceWaypointWindow : INItializableWindow
             return -1;
         }
 
-        for (int i = chkDoNotSuggestMPStartingWaypoints.Checked ? Constants.MultiplayerMaxPlayers : 0; i < Constants.MaxWaypoint; i++)
-        {
-            if (!map.Waypoints.Exists(w => w.Identifier == i) && (Constants.IsRA2YR || i != Constants.TS_WAYPT_SPECIAL))
-            {
-                return i;
-            }
-        }
-
-        return -1;
+        return map.GetAvailableWaypointNumbers(chkDoNotSuggestMPStartingWaypoints.Checked).FirstOrDefault(-1);
     }
 }
