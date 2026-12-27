@@ -9,6 +9,11 @@ public class AircraftType : TechnoType, IArtConfigContainer
     {
     }
 
+    /// <summary>
+    /// How many passengers the aircraft can carry.
+    /// </summary>
+    public int Passengers { get; set; }
+
     public AircraftArtConfig ArtConfig { get; private set; } = new AircraftArtConfig();
     public IArtConfig GetArtConfig() => ArtConfig;
 

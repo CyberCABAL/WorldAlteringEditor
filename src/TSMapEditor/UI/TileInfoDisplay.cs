@@ -10,6 +10,7 @@ using Rampastring.XNAUI.XNAControls;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using TSMapEditor.Rendering;
 using TSMapEditor.Settings;
 
@@ -245,7 +246,8 @@ public class TileInfoDisplay : EditorPanel
                 usages.Add(string.Format(Translate(this, "TriggerInWaypoint", "trigger '{0}', "), trigger.Name));
         }
 
-        foreach (Script script in map.Scripts)
+        // TeamTypes of the map can also use global scripts
+        foreach (Script script in map.Scripts.Union(map.TeamTypes.Where(teamType => teamType.Script != null).Select(teamType => teamType.Script)))
         {
             foreach (var actionEntry in script.Actions)
             {
@@ -271,6 +273,27 @@ public class TileInfoDisplay : EditorPanel
                 usages.Add(string.Format(Translate(this, "TeamTypeInwaypoint", 
                     "team '{0}', "), team.Name));
             }
+
+            if (team.TransportWaypoint == Helpers.WaypointNumberToAlphabeticalString(waypoint.Identifier))
+            {
+                usages.Add(string.Format(Translate(this, "TeamTypeTransportInWaypoint",
+                    "team '{0}' (transport waypoint), "), team.Name));
+            }
+        }
+
+        AddGameUsages(waypoint, usages);
+
+        // The game picks the places of random sounds from all waypoints of the map
+        if (usages.Count == 0 && waypoint.Identifier <= WaypointLooks.LastRandomWaypoint)
+        {
+            foreach (Trigger trigger in map.Triggers)
+            {
+                if (trigger.Actions.Exists(action => map.EditorConfig.TriggerActionTypes.TryGetValue(action.ActionIndex, out var actionType) &&
+                    WaypointLooks.UsesAllWaypoints(actionType)))
+                {
+                    usages.Add(string.Format(Translate(this, "RandomWaypointTrigger", "trigger '{0}' (random waypoint), "), trigger.Name));
+                }
+            }
         }
 
         if (usages.Count > 0)
@@ -288,6 +311,28 @@ public class TileInfoDisplay : EditorPanel
                 textRenderer.AddTextPart(new XNATextPart(usage, Constants.UIDefaultFont, Color.White));
             }
         }
+    }
+
+    /// <summary>
+    /// Adds what the game itself uses the waypoint for, without anything on the map referring to it.
+    /// </summary>
+    private void AddGameUsages(Waypoint waypoint, List<string> usages)
+    {
+        WaypointGameUsage gameUsage = WaypointLooks.GetGameUsage(map, waypoint.Identifier);
+
+        if (gameUsage.HasFlag(WaypointGameUsage.HomeCell))
+            usages.Add(Translate(this, "HomeCellWaypoint", "initial camera position, "));
+        else if (gameUsage.HasFlag(WaypointGameUsage.AltHomeCell))
+            usages.Add(Translate(this, "AltHomeCellWaypoint", "initial camera position if global variable 0 is set, "));
+
+        if (gameUsage.HasFlag(WaypointGameUsage.StartingLocation))
+            usages.Add(string.Format(Translate(this, "StartingLocationWaypoint", "starting location of player {0}, "), waypoint.Identifier + 1));
+
+        if (gameUsage.HasFlag(WaypointGameUsage.AircraftUnload))
+            usages.Add(Translate(this, "AircraftUnloadWaypoint", "fallback for unloading transport aircraft, "));
+
+        if (gameUsage.HasFlag(WaypointGameUsage.Reserved))
+            usages.Add(Translate(this, "ReservedWaypoint", "reserved by the game, "));
     }
 
     private void AddObjectInformation<T>(string objectTypeLabel, Techno<T> techno) where T : TechnoType

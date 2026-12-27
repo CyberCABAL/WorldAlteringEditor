@@ -1,4 +1,5 @@
 ﻿using System.Reflection;
+using MapEditorLibrary;
 using MapEditorLibrary.CCEngine;
 using MapEditorLibrary.Initialization;
 using MapEditorLibrary.Models;
@@ -27,6 +28,8 @@ public sealed class WaypointLookTests
     private readonly List<Script> scripts = [];
     private readonly List<TeamType> teamTypes = [];
     private readonly BasicSection basic = new();
+    private readonly List<int> waypointNumbers = [WaypointNumber, WaypointNumber + 1, StartingWaypoint];
+    private readonly Rules rules = new();
     private bool isMultiplayer;
 
     private void AddTrigger(HouseType houseType, string color = null, int action = 0, int parameter = 6, string value = WaypointLetters)
@@ -93,8 +96,9 @@ public sealed class WaypointLookTests
         IMap map = DispatchProxy.Create<IMap, AITeamGroupTests.MapProxy>();
         var values = ((AITeamGroupTests.MapProxy)(object)map).Values;
         values["get_EditorConfig"] = editorConfig;
-        values["get_Waypoints"] = new List<Waypoint>() { new() { Identifier = WaypointNumber }, new() { Identifier = WaypointNumber + 1 }, new() { Identifier = StartingWaypoint } };
+        values["get_Waypoints"] = waypointNumbers.ConvertAll(number => new Waypoint() { Identifier = number });
         values["get_Basic"] = basic;
+        values["get_Rules"] = rules;
         values["IsLikelyMultiplayer"] = isMultiplayer;
         values["get_Triggers"] = triggers;
         values["get_Scripts"] = scripts;
@@ -160,6 +164,19 @@ public sealed class WaypointLookTests
     }
 
     [TestMethod]
+    public void RandomSoundsDoNotPlayAtWaypointsAddedByPhobos()
+    {
+        waypointNumbers.AddRange([701, 702, 5000]);
+        AddTrigger(Soviets, action: RandomSound, value: string.Empty);
+        AddTeamType(Soviets, waypoint: Helpers.WaypointNumberToAlphabeticalString(5000));
+
+        Dictionary<int, WaypointLook> looks = GetLooks();
+        Assert.AreEqual(WaypointUsage.Sound, looks[701].Usage);
+        Assert.AreEqual(WaypointUsage.Unused, looks[702].Usage);
+        Assert.AreEqual(WaypointUsage.Other, looks[5000].Usage);
+    }
+
+    [TestMethod]
     public void WaypointsUsedByTheGameAreNotUnused()
     {
         basic.HomeCell = WaypointNumber;
@@ -172,6 +189,63 @@ public sealed class WaypointLookTests
         isMultiplayer = true;
         Assert.AreEqual(WaypointUsage.Other, GetLooks()[StartingWaypoint].Usage);
     }
+
+    private static void RunAsGame(bool isRA2YR, int maxWaypoint, Action action)
+    {
+        var original = (Constants.IsRA2YR, Constants.MaxWaypoint);
+        (Constants.IsRA2YR, Constants.MaxWaypoint) = (isRA2YR, maxWaypoint);
+
+        try
+        {
+            action();
+        }
+        finally
+        {
+            (Constants.IsRA2YR, Constants.MaxWaypoint) = original;
+        }
+    }
+
+    [TestMethod]
+    [DataRow(true, 701, 700)]
+    [DataRow(true, 702, 700)]
+    [DataRow(true, 10000, 700)]
+    [DataRow(true, 100, 99)]
+    public void AircraftUnloadWaypointNeedsTransportAircraft(bool isRA2YR, int maxWaypoint, int unloadWaypoint) => RunAsGame(isRA2YR, maxWaypoint, () =>
+    {
+        basic.HomeCell = basic.AltHomeCell = 0;
+        waypointNumbers.AddRange([99, 100, 700]);
+        rules.AircraftTypes.Add(new AircraftType("ORCA"));
+        Assert.IsTrue(GetLooks().Values.All(look => look.Usage == WaypointUsage.Unused));
+
+        rules.AircraftTypes.Add(new AircraftType("TRANSPORT") { Passengers = 5 });
+
+        foreach ((int waypoint, WaypointLook look) in GetLooks())
+            Assert.AreEqual(waypoint == unloadWaypoint ? WaypointUsage.Other : WaypointUsage.Unused, look.Usage);
+    });
+
+    [TestMethod]
+    [DataRow(100)]
+    [DataRow(702)]
+    public void TiberianSunReservesItsSpecialWaypoint(int maxWaypoint) => RunAsGame(false, maxWaypoint, () =>
+    {
+        basic.HomeCell = basic.AltHomeCell = 0;
+        waypointNumbers.AddRange([99, 100, 700]);
+        rules.AircraftTypes.Add(new AircraftType("TRANSPORT") { Passengers = 5 });
+
+        foreach ((int waypoint, WaypointLook look) in GetLooks())
+            Assert.AreEqual(waypoint == 100 ? WaypointUsage.Other : WaypointUsage.Unused, look.Usage);
+    });
+
+    [TestMethod]
+    [DataRow(true, 701, 699, 699)]
+    [DataRow(true, 100, 98, 98)]
+    [DataRow(false, 100, 98, 99)]
+    [DataRow(false, 702, 98, 99)]
+    public void HomeCellsDefaultToTheOnesOfTheGame(bool isRA2YR, int maxWaypoint, int homeCell, int altHomeCell) => RunAsGame(isRA2YR, maxWaypoint, () =>
+    {
+        var defaults = new BasicSection();
+        Assert.AreEqual((homeCell, altHomeCell), (defaults.HomeCell, defaults.AltHomeCell));
+    });
 
     [TestMethod]
     public void HouseColorNeedsASingleHouse()

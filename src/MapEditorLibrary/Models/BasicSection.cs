@@ -11,8 +11,11 @@ public class BasicSection : INIDefineable
     public int Percent { get; set; }
     public string GameMode { get; set; }
     public string GameModes { get; set; }
-    public int HomeCell { get; set; } = 98;
-    public int AltHomeCell { get; set; } = 99;
+
+    // The defaults are what the game uses if the map doesn't have the keys
+    public int HomeCell { get; set; } = Constants.HasYRWaypoints ? 699 : 98;
+    public int AltHomeCell { get; set; } = Constants.HasYRWaypoints ? 699 : Constants.IsRA2YR ? 98 : 99;
+
     public string Theme { get; set; }
     public int InitTime { get; set; }
     public bool Official { get; set; }

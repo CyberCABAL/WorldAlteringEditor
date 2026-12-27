@@ -1,4 +1,5 @@
-﻿using MapEditorLibrary.Initialization;
+﻿using MapEditorLibrary.CCEngine;
+using MapEditorLibrary.Initialization;
 using MapEditorLibrary.Models.Enums;
 using Microsoft.Xna.Framework;
 
@@ -15,6 +16,12 @@ public readonly record struct WaypointLook(Color? InheritedColor, WaypointUsage 
 /// </summary>
 public static class WaypointLooks
 {
+    /// <summary>
+    /// The last waypoint that the game can pick for random sounds.
+    /// Phobos allows higher waypoints, but doesn't change this.
+    /// </summary>
+    public const int LastRandomWaypoint = 701;
+
     /// <summary>
     /// Something that uses a waypoint.
     /// </summary>
@@ -84,11 +91,8 @@ public static class WaypointLooks
                 {
                     var actionUser = user with { Usage = actionType.WaypointUsage };
 
-                    if (actionType.WaypointUsage != WaypointUsage.Other && !Array.Exists(actionType.Parameters,
-                        param => param?.TriggerParamType is TriggerParamType.Waypoint or TriggerParamType.WaypointZZ))
-                    {
+                    if (UsesAllWaypoints(actionType))
                         usageOfAllWaypoints |= actionType.WaypointUsage;
-                    }
 
                     for (int i = 0; i < actionType.Parameters.Length; i++)
                         AddUserByParameter(actionType.Parameters[i]?.TriggerParamType, action.Parameters[i], actionUser);
@@ -122,8 +126,6 @@ public static class WaypointLooks
             }
         }
 
-        bool isMultiplayer = map.IsLikelyMultiplayer();
-
         WaypointUsage GetUsage(int waypoint, HashSet<WaypointUser> users)
         {
             var usage = WaypointUsage.Unused;
@@ -131,21 +133,53 @@ public static class WaypointLooks
             foreach (WaypointUser user in users)
                 usage |= user.Usage;
 
-            // The game itself uses some waypoints, without anything on the map referring to them:
-            // the initial positions of the camera, the starting locations of players,
-            // and the special waypoint where transport aircraft without a target of their own unload
-            if (waypoint == map.Basic.HomeCell || waypoint == map.Basic.AltHomeCell)
+            const WaypointGameUsage CameraUsages = WaypointGameUsage.HomeCell | WaypointGameUsage.AltHomeCell;
+            WaypointGameUsage gameUsage = GetGameUsage(map, waypoint);
+
+            if ((gameUsage & CameraUsages) != 0)
                 usage |= WaypointUsage.Camera;
 
-            if ((isMultiplayer && waypoint < Constants.MultiplayerMaxPlayers) ||
-                waypoint == (Constants.IsRA2YR ? Constants.RA2_WAYPT_SPECIAL : Constants.TS_WAYPT_SPECIAL))
+            if ((gameUsage & ~CameraUsages) != 0)
                 usage |= WaypointUsage.Other;
 
-            return usage == WaypointUsage.Unused ? usageOfAllWaypoints : usage;
+            return usage == WaypointUsage.Unused && waypoint <= LastRandomWaypoint ? usageOfAllWaypoints : usage;
         }
 
         return usersByWaypoint.ToDictionary(pair => pair.Key, pair => new WaypointLook(GetColor(pair.Value), GetUsage(pair.Key, pair.Value)));
     }
+
+    /// <summary>
+    /// Returns what the game itself uses a waypoint for.
+    /// </summary>
+    public static WaypointGameUsage GetGameUsage(IMap map, int waypoint)
+    {
+        var usage = WaypointGameUsage.None;
+
+        if (waypoint == map.Basic.HomeCell)
+            usage |= WaypointGameUsage.HomeCell;
+
+        if (waypoint == map.Basic.AltHomeCell)
+            usage |= WaypointGameUsage.AltHomeCell;
+
+        if (waypoint < Constants.MultiplayerMaxPlayers && map.IsLikelyMultiplayer())
+            usage |= WaypointGameUsage.StartingLocation;
+
+        if (!Constants.IsRA2YR && waypoint == Constants.TS_WAYPT_SPECIAL)
+            usage |= WaypointGameUsage.Reserved;
+
+        if (Constants.IsRA2YR && waypoint == (Constants.HasYRWaypoints ? Constants.YR_WAYPT_SPECIAL : Constants.RA2_WAYPT_SPECIAL) &&
+            map.Rules.AircraftTypes.Exists(aircraftType => aircraftType.Passengers > 0))
+            usage |= WaypointGameUsage.AircraftUnload;
+
+        return usage;
+    }
+
+    /// <summary>
+    /// Whether a trigger action can pick any waypoint of the map, like the one that plays a sound at a random waypoint.
+    /// </summary>
+    public static bool UsesAllWaypoints(TriggerActionType actionType) =>
+        actionType.WaypointUsage != WaypointUsage.Other && !Array.Exists(actionType.Parameters,
+            param => param?.TriggerParamType is TriggerParamType.Waypoint or TriggerParamType.WaypointZZ);
 
     private static Color? GetCustomColor(TeamType teamType) => teamType.EditorColor == null ? null : teamType.GetXNAColor();
 

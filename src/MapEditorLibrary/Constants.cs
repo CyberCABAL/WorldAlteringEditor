@@ -124,7 +124,14 @@ public static class Constants
     public const int MultiplayerMaxPlayers = 8;
 
     public const int TS_WAYPT_SPECIAL = 100;
-    public const int RA2_WAYPT_SPECIAL = 700;
+    public const int RA2_WAYPT_SPECIAL = 99;
+    public const int YR_WAYPT_SPECIAL = 700;
+
+    /// <summary>
+    /// Whether the target game has the waypoints that Yuri's Revenge added.
+    /// Red Alert 2 only has as many as Tiberian Sun.
+    /// </summary>
+    public static bool HasYRWaypoints => IsRA2YR && MaxWaypoint > YR_WAYPT_SPECIAL;
 
     public const string DefaultHouseTypeName = "Neutral";
 
