@@ -217,6 +217,9 @@ public class MapView : IMapView, IMapScreenCropper
 
     private List<WaypointDrawStruct> waypointsToRender = new List<WaypointDrawStruct>();
 
+    // The colors of waypoints whose color is automatic
+    private Dictionary<int, Color> inheritedWaypointColors = new Dictionary<int, Color>();
+
     private Stopwatch refreshStopwatch;
 
     private ulong refreshIndex;
@@ -1298,7 +1301,8 @@ public class MapView : IMapView, IMapScreenCropper
                 continue;
             }
 
-            Color waypointColor = string.IsNullOrEmpty(waypoint.EditorColor) ? Color.Fuchsia : waypoint.XNAColor;
+            Color waypointColor = waypoint.EditorColor != null ? waypoint.XNAColor :
+                inheritedWaypointColors.GetValueOrDefault(waypoint.Identifier, Waypoint.DefaultColor);
             var drawRectangle = new Rectangle(drawPoint.X, drawPoint.Y, EditorGraphics.GenericTileTexture.Width, EditorGraphics.GenericTileTexture.Height);
 
             waypointsToRender.Add(new WaypointDrawStruct(waypoint, waypointColor, drawRectangle));
@@ -1331,6 +1335,24 @@ public class MapView : IMapView, IMapScreenCropper
                 waypointsToRender[i].DrawRectangle.Y + ((Constants.CellSizeY - textDimensions.Y) / 2)),
                 waypointsToRender[i].Color);
         }
+    }
+
+    /// <summary>
+    /// Schedules the map to be re-rendered if changes to triggers, scripts, TeamTypes
+    /// or houses have changed the colors of waypoints.
+    /// </summary>
+    private void RefreshInheritedWaypointColors()
+    {
+        if ((EditorState.RenderObjectFlags & RenderObjectFlags.Waypoints) != RenderObjectFlags.Waypoints)
+            return;
+
+        Dictionary<int, Color> colors = WaypointColors.GetInheritedColors(Map);
+
+        if (colors.Count == inheritedWaypointColors.Count && !colors.Except(inheritedWaypointColors).Any())
+            return;
+
+        inheritedWaypointColors = colors;
+        InvalidateMap();
     }
 
     private int CompareGameObjectsForRendering(GameObject obj1, GameObject obj2)
@@ -2265,6 +2287,8 @@ public class MapView : IMapView, IMapScreenCropper
 
         try
         {
+            RefreshInheritedWaypointColors();
+
             if (mapInvalidated || cameraMoved)
             {
                 DrawVisibleMapPortion();

@@ -38,7 +38,7 @@ public class WaypointOptionsWindow : INItializableWindow
         ddWaypoint.SelectedIndexChanged += DdWaypoint_SelectedIndexChanged;
 
         ddWaypointColor = FindChild<XNADropDown>(nameof(ddWaypointColor));
-        ddWaypointColor.AddItem(Translate(this, "None", "None"));
+        ddWaypointColor.AddItem(Translate(this, "AutomaticColor", "Automatic"));
         UIHelpers.AddColorOptionsToDropDown(Waypoint.SupportedColors, ddWaypointColor);
 
         FindChild<EditorButton>("btnOK").LeftClick += BtnOK_LeftClick;

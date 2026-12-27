@@ -9,7 +9,15 @@ namespace MapEditorLibrary.Models;
 
 public class Waypoint : AbstractObject, IMovable
 {
-    public static NamedColor[] SupportedColors = NamedColors.GenericSupportedNamedColors;
+    /// <summary>
+    /// The color of waypoints that neither have a color of their own nor get one from their users.
+    /// </summary>
+    public static readonly Color DefaultColor = Color.Fuchsia;
+
+    /// <summary>
+    /// "None" keeps a waypoint in the default color, no matter what uses it.
+    /// </summary>
+    public static NamedColor[] SupportedColors = [new NamedColor("None", DefaultColor), .. NamedColors.GenericSupportedNamedColors];
 
     private const int Coefficient = 1000;
 
@@ -19,7 +27,8 @@ public class Waypoint : AbstractObject, IMovable
     private string _editorColor;
     /// <summary>
     /// Editor-only. The color of the waypoint in the UI.
-    /// If null, the waypoint should be displayed with the default waypoint color.
+    /// If null, the color is automatic. Use <see cref="WaypointColors.GetInheritedColors"/>
+    /// to get the color that it takes from the triggers, scripts and TeamTypes that use it.
     /// </summary>
     public string EditorColor
     {

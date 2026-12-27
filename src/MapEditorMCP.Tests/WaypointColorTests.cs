@@ -1,0 +1,170 @@
+﻿using System.Reflection;
+using MapEditorLibrary.CCEngine;
+using MapEditorLibrary.Initialization;
+using MapEditorLibrary.Models;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Microsoft.Xna.Framework;
+using Rampastring.Tools;
+
+namespace MapEditorMCP.Tests;
+
+[TestClass]
+public sealed class WaypointColorTests
+{
+    private const int Move = 3;
+    private const int WaypointNumber = 27;
+    private const string WaypointLetters = "AB";
+
+    private static readonly HouseType Soviets = new("Soviets") { XNAColor = Color.Red };
+    private static readonly HouseType Allies = new("Allies") { XNAColor = Color.Blue };
+
+    private readonly List<Trigger> triggers = [];
+    private readonly List<Script> scripts = [];
+    private readonly List<TeamType> teamTypes = [];
+
+    private void AddTrigger(HouseType houseType, string color = null, int action = 0, int parameter = 6, string value = WaypointLetters)
+    {
+        var trigger = new Trigger("TRIGGER") { HouseType = houseType, EditorColor = color };
+        var triggerAction = new TriggerAction() { ActionIndex = action };
+        triggerAction.Parameters[parameter] = value;
+        trigger.Actions.Add(triggerAction);
+        triggers.Add(trigger);
+    }
+
+    private Script AddScript(string color = null)
+    {
+        var script = new Script("SCRIPT") { EditorColor = color };
+        script.Actions.Add(new ScriptActionEntry(Move, WaypointNumber));
+        scripts.Add(script);
+        return script;
+    }
+
+    private void AddTeamType(HouseType houseType, string color = null, Script script = null, string waypoint = WaypointLetters) =>
+        teamTypes.Add(new TeamType("TEAM") { HouseType = houseType, EditorColor = color, Script = script, Waypoint = waypoint });
+
+    private void AssertColor(Color? expected)
+    {
+        var actionsIni = new IniFile();
+        actionsIni.SetStringValue("Letters", "P7Type", "WaypointZZ");
+        actionsIni.SetStringValue("Number", "P2Type", "Waypoint");
+
+        var editorConfig = new EditorConfig();
+
+        for (int i = 0; i < 2; i++)
+        {
+            var actionType = new TriggerActionType(i);
+            actionType.ReadPropertiesFromIniSection(actionsIni.GetSection(i == 0 ? "Letters" : "Number"));
+            editorConfig.TriggerActionTypes.Add(i, actionType);
+        }
+
+        var scriptIni = new IniFile();
+        scriptIni.SetStringValue("Move", "ParamType", "Waypoint");
+        var scriptAction = new ScriptAction(Move);
+        scriptAction.ReadIniSection(scriptIni, "Move");
+        editorConfig.ScriptActions.Add(Move, scriptAction);
+
+        IMap map = DispatchProxy.Create<IMap, AITeamGroupTests.MapProxy>();
+        var values = ((AITeamGroupTests.MapProxy)(object)map).Values;
+        values["get_EditorConfig"] = editorConfig;
+        values["get_Waypoints"] = new List<Waypoint>() { new() { Identifier = WaypointNumber }, new() { Identifier = WaypointNumber + 1 } };
+        values["get_Triggers"] = triggers;
+        values["get_Scripts"] = scripts;
+        values["get_TeamTypes"] = teamTypes;
+
+        Dictionary<int, Color> colors = WaypointColors.GetInheritedColors(map);
+        Assert.AreEqual(expected, colors.TryGetValue(WaypointNumber, out Color color) ? color : null);
+        Assert.IsFalse(colors.ContainsKey(WaypointNumber + 1));
+    }
+
+    private static Color GetNamedColor(string name) => Waypoint.SupportedColors.First(color => color.Name == name).Value;
+
+    [TestMethod]
+    public void NoneIsSavedAndAutomaticIsNot()
+    {
+        foreach (string color in new[] { "None", "Teal", null })
+        {
+            var mapIni = new IniFile();
+            new Waypoint() { Identifier = WaypointNumber, EditorColor = color }.WriteToIniFile(mapIni);
+            Assert.AreEqual(color != null, mapIni.SectionExists("EditorWaypointInfo"));
+
+            var waypoint = new Waypoint() { Identifier = WaypointNumber };
+            waypoint.ParseEditorInfo(mapIni);
+            Assert.AreEqual(color, waypoint.EditorColor);
+        }
+
+        Assert.AreEqual(Waypoint.DefaultColor, new Waypoint() { EditorColor = "None" }.XNAColor);
+    }
+
+    [TestMethod]
+    public void UnusedWaypointsHaveNoColor() => AssertColor(null);
+
+    [TestMethod]
+    public void HouseColorNeedsASingleHouse()
+    {
+        AddTrigger(Soviets);
+        AddTrigger(Soviets, action: 1, parameter: 1, value: WaypointNumber.ToString());
+        AddTeamType(Soviets, script: AddScript());
+        AssertColor(Color.Red);
+
+        AddTrigger(Allies, action: 1, parameter: 1, value: WaypointNumber.ToString());
+        AssertColor(null);
+    }
+
+    [TestMethod]
+    public void UsersWithoutAHousePreventTheHouseColor()
+    {
+        AddTeamType(Soviets);
+        AddTrigger(null);
+        AssertColor(null);
+    }
+
+    [TestMethod]
+    public void ScriptsStandForTheirTeamTypes()
+    {
+        Script script = AddScript();
+        AssertColor(null);
+
+        AddTeamType(Soviets, script: script, waypoint: null);
+        AssertColor(Color.Red);
+
+        AddTeamType(Allies, script: script, waypoint: null);
+        AssertColor(null);
+    }
+
+    [TestMethod]
+    public void UnusedScriptsDoNotPreventTheHouseColor()
+    {
+        AddTeamType(Soviets);
+        AddScript();
+        AssertColor(Color.Red);
+    }
+
+    [TestMethod]
+    public void SharedCustomColorIsUsedForAllHouses()
+    {
+        AddTrigger(Allies, "Teal");
+        AddTeamType(Soviets, "Teal", AddScript());
+        AssertColor(GetNamedColor("Teal"));
+
+        AddTrigger(Allies);
+        AssertColor(GetNamedColor("Teal"));
+    }
+
+    [TestMethod]
+    public void DifferentCustomColorsFallBackToTheHouse()
+    {
+        AddTrigger(Soviets, "Teal");
+        AddTeamType(Soviets, script: AddScript("Yellow"));
+        AssertColor(Color.Red);
+
+        AddTeamType(Allies);
+        AssertColor(null);
+    }
+
+    [TestMethod]
+    public void ScriptColorTakesPriorityOverTheTeamType()
+    {
+        AddTeamType(Soviets, "Teal", AddScript("Yellow"), waypoint: null);
+        AssertColor(GetNamedColor("Yellow"));
+    }
+}

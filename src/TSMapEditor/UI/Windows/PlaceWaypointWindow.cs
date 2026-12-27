@@ -51,7 +51,7 @@ public class PlaceWaypointWindow : INItializableWindow
 
         // Init color dropdown options
         ddWaypointColor = FindChild<XNADropDown>(nameof(ddWaypointColor));
-        ddWaypointColor.AddItem(Translate(this, "None", "None"));
+        ddWaypointColor.AddItem(Translate(this, "AutomaticColor", "Automatic"));
         UIHelpers.AddColorOptionsToDropDown(Waypoint.SupportedColors, ddWaypointColor);
 
         chkDoNotSuggestMPStartingWaypoints.Checked = UserSettings.Instance.DoNotSuggestMPStartingWaypoints;
