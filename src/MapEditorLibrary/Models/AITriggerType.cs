@@ -64,7 +64,24 @@ public class AITriggerType : IIDContainer
     public void SetInternalID(string internalID) => ININame = internalID;
 
     public string Name { get; set; }
-    public TeamType PrimaryTeam { get; set; }
+
+    private TeamType _primaryTeam;
+    public TeamType PrimaryTeam
+    {
+        get => _primaryTeam;
+        set
+        {
+            _primaryTeam = value;
+            TeamGroupName = null;
+        }
+    }
+
+    /// <summary>
+    /// RC-Phobos: the name of the team group ([AITeamGroups]) that the AITrigger has in place of its primary team.
+    /// Null if it has none. Selecting a primary team removes the group.
+    /// </summary>
+    public string TeamGroupName { get; set; }
+
     public string OwnerName { get; set; }
     public int TechLevel { get; set; }
     public AITriggerConditionType ConditionType { get; set; } = AITriggerConditionType.None;
@@ -106,7 +123,7 @@ public class AITriggerType : IIDContainer
     {
         var extendedStringBuilder = new ExtendedStringBuilder(true, ',');
         extendedStringBuilder.Append(Name);
-        extendedStringBuilder.Append(PrimaryTeam == null ? Constants.NoneValue1 : PrimaryTeam.ININame);
+        extendedStringBuilder.Append(PrimaryTeam != null ? PrimaryTeam.ININame : TeamGroupName ?? Constants.NoneValue1);
         extendedStringBuilder.Append(OwnerName);
         extendedStringBuilder.Append(TechLevel);
         extendedStringBuilder.Append((int)ConditionType);

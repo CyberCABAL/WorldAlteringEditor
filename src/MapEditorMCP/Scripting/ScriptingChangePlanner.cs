@@ -356,6 +356,11 @@ internal sealed class ScriptingChangePlanner
             {
                 var replacement = new AITriggerType(pending.Existing.ININame);
                 PopulateAITrigger(replacement, pending.Operation.Replacement, pending.Path + ".replacement");
+
+                // The input doesn't know team groups. Without a primary team, keep the group.
+                if (replacement.PrimaryTeam == null)
+                    replacement.TeamGroupName = pending.Existing.TeamGroupName;
+
                 aiTriggerReplacements.Add(pending.Existing, replacement);
             });
         }
@@ -1625,6 +1630,7 @@ internal sealed class ScriptingChangePlanner
     {
         destination.Name = source.Name;
         destination.PrimaryTeam = source.PrimaryTeam;
+        destination.TeamGroupName = source.TeamGroupName;
         destination.OwnerName = source.OwnerName;
         destination.TechLevel = source.TechLevel;
         destination.ConditionType = source.ConditionType;

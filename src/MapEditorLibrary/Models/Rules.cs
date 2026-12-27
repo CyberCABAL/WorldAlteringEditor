@@ -205,8 +205,15 @@ public class Rules
         AnimTypes.ForEach(a => initializer.ReadObjectTypeArtPropertiesFromINI(a, iniFile, a.ININame));
     }
 
+    /// <summary>
+    /// RC-Phobos: names of the team groups in the AI INI file. AITriggers can have one in place of their primary team.
+    /// </summary>
+    public List<string> AITeamGroups { get; } = new List<string>();
+
     public void InitAI(IniFile iniFile, List<TeamTypeFlag> teamTypeFlags)
     {
+        iniFile.GetSection("AITeamGroups")?.Keys.ForEach(kvp => AITeamGroups.Add(kvp.Value));
+
         TaskForces.ReadTaskForces(iniFile, this, Logger.Log);
         Scripts.ReadScripts(iniFile, Logger.Log);
 

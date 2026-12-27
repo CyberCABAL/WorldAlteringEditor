@@ -1086,6 +1086,10 @@ public static class MapLoader
         if (section == null)
             return;
 
+        // RC-Phobos: groups of teams, which can take the place of the primary team
+        var teamGroups = new List<string>(map.Rules.AITeamGroups);
+        mapIni.GetSection("AITeamGroups")?.Keys.ForEach(groupKvp => teamGroups.Add(groupKvp.Value));
+
         foreach (var kvp in section.Keys)
         {
             if (string.IsNullOrWhiteSpace(kvp.Key) || string.IsNullOrWhiteSpace(kvp.Value))
@@ -1105,6 +1109,9 @@ public static class MapLoader
             aiTriggerType.PrimaryTeam = map.TeamTypes.Concat(map.Rules.TeamTypes).FirstOrDefault(tt => tt.ININame == parts[1]);
 
             if (aiTriggerType.PrimaryTeam == null)
+                aiTriggerType.TeamGroupName = teamGroups.Find(name => name.Equals(parts[1].Trim(), StringComparison.OrdinalIgnoreCase));
+
+            if (aiTriggerType.PrimaryTeam == null && aiTriggerType.TeamGroupName == null)
             {
                 AddMapLoadError(string.Format(Translate("MapLoader.ReadAITriggerTypes.PrimaryTeamNotFound", 
                     "AITriggerType \"{0}\" ({1}) has a nonexistent team ({2}) specified as its primary team!"),

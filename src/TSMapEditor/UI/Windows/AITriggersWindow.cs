@@ -426,7 +426,7 @@ public class AITriggersWindow : INItializableWindow, IOpenable
         tbQuantity.Value = aiTriggerType.Comparator.Quantity;
         selComparisonObjectType.Text = aiTriggerType.ConditionObject != null ? $"{aiTriggerType.ConditionObject.GetEditorDisplayName()} ({aiTriggerType.ConditionObject.ININame})" : string.Empty;
         selComparisonObjectType.Tag = aiTriggerType.ConditionObject;
-        selPrimaryTeam.Text = aiTriggerType.PrimaryTeam != null ? aiTriggerType.PrimaryTeam.GetDisplayName() : string.Empty;
+        selPrimaryTeam.Text = aiTriggerType.PrimaryTeam != null ? aiTriggerType.PrimaryTeam.GetDisplayName() : aiTriggerType.TeamGroupName ?? string.Empty;
         selPrimaryTeam.Tag = aiTriggerType.PrimaryTeam;
         selSecondaryTeam.Text = aiTriggerType.SecondaryTeam != null ? aiTriggerType.SecondaryTeam.GetDisplayName() : string.Empty;
         selSecondaryTeam.Tag = aiTriggerType.SecondaryTeam;
