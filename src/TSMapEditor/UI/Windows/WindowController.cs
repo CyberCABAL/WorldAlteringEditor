@@ -236,6 +236,10 @@ public class WindowController : XNAWindowController
     {
         switch (target)
         {
+            case BasicSection basic when map.Basic == basic:
+                BasicSectionConfigWindow.Open();
+                break;
+
             case Trigger trigger when map.Triggers.Contains(trigger):
                 TriggersWindow.Open();
                 TriggersWindow.SelectTrigger(trigger, reveal: true);

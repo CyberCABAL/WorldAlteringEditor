@@ -238,6 +238,19 @@ public static class MapLoader
         Logger.Log("[Basic] section read successfully.");
     }
 
+    public static void ReadSpecialFlagsSection(IMap map, IniFile mapIni)
+    {
+        Logger.Log("Reading [SpecialFlags] section.");
+
+        var section = mapIni.GetSection("SpecialFlags");
+        if (section == null)
+            return;
+
+        map.SpecialFlags.ReadPropertiesFromIniSection(section);
+
+        Logger.Log("[SpecialFlags] section read successfully.");
+    }
+
     public static void ReadTerrainObjects(IMap map, IniFile mapIni)
     {
         Logger.Log("Reading TerrainObjects.");

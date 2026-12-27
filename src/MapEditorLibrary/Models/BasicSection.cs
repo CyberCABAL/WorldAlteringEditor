@@ -40,4 +40,38 @@ public class BasicSection : INIDefineable
     public bool TiberiumGrowthEnabled { get; set; } = true;
     public bool IgnoreGlobalAITriggers { get; set; }
     public bool TiberiumDeathToVisceroid { get; set; }
+
+    /// <summary>
+    /// Whether the mission timer continues from the previous mission.
+    /// </summary>
+    public bool? TimerInherit { get; set; }
+
+    // Movies
+    public string Intro { get; set; }
+    public string Brief { get; set; }
+    public string Win { get; set; }
+    public string Lose { get; set; }
+    public string Action { get; set; }
+    public string PostScore { get; set; }
+    public string PreMapSelect { get; set; }
+
+    /// <summary>
+    /// The music of the loading screen. Ares feature.
+    /// </summary>
+    public string LoadingTheme { get; set; }
+
+    /// <summary>
+    /// Whether the briefing is shown when the mission starts. Phobos feature.
+    /// </summary>
+    public bool? ShowBriefing { get; set; }
+
+    /// <summary>
+    /// The music of the briefing that is shown when the mission starts. Phobos feature.
+    /// </summary>
+    public string BriefingTheme { get; set; }
+
+    /// <summary>
+    /// Whether construction yards can be packed up in singleplayer missions. Phobos feature.
+    /// </summary>
+    public bool? MCVRedeploys { get; set; }
 }

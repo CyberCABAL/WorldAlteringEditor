@@ -39,6 +39,11 @@ public class Rules
     public EvaSpeeches Speeches { get; set; }
     public Sounds Sounds { get; set; }
 
+    /// <summary>
+    /// The names of the movies that are listed in Art.ini.
+    /// </summary>
+    public List<string> Movies { get; set; } = [];
+
     public double ExtraUnitLight { get; set; }
     public double ExtraInfantryLight { get; set; }
     public double ExtraAircraftLight { get; set; }

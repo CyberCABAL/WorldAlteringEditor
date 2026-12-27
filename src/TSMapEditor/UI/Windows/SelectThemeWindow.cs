@@ -16,6 +16,11 @@ public class SelectThemeWindow : SelectObjectWindow<Theme>
     private readonly Map map;
     private readonly bool includeNone;
 
+    /// <summary>
+    /// The text of the option for no theme. If null, the option is called "None".
+    /// </summary>
+    public string NoneText { get; set; }
+
     public override void Initialize()
     {
         Name = nameof(SelectThemeWindow);
@@ -39,7 +44,7 @@ public class SelectThemeWindow : SelectObjectWindow<Theme>
 
         if (includeNone)
         {
-            lbObjectList.AddItem(new XNAListBoxItem() { Text = Translate(this, "None", "None") });
+            lbObjectList.AddItem(new XNAListBoxItem() { Text = NoneText ?? Translate(this, "None", "None") });
         }
 
         foreach (var theme in map.Rules.Themes.List)

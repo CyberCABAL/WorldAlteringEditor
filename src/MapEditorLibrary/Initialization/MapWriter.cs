@@ -56,6 +56,11 @@ public static class MapWriter
         map.Basic.WritePropertiesToIniSection(section);
     }
 
+    public static void WriteSpecialFlagsSection(IMap map, IniFile mapIni)
+    {
+        map.SpecialFlags.WritePropertiesToIniSection(FindOrMakeSection("SpecialFlags", mapIni));
+    }
+
     public static void WriteIsoMapPack5(IMap map, IniFile mapIni)
     {
         const string sectionName = "IsoMapPack5";

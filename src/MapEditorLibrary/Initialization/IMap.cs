@@ -9,6 +9,7 @@ namespace MapEditorLibrary.Initialization;
 public interface IMap
 {
     BasicSection Basic { get; }
+    SpecialFlagsSection SpecialFlags { get; }
 
     MapTile[][] Tiles { get; }
     MapTile GetTile(int x, int y);

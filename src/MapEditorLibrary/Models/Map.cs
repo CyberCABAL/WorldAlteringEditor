@@ -118,6 +118,7 @@ public class Map : IMap
     public EditorConfig EditorConfig { get; private set; }
 
     public BasicSection Basic { get; private set; } = new BasicSection();
+    public SpecialFlagsSection SpecialFlags { get; private set; } = new SpecialFlagsSection();
 
     public MapTile[][] Tiles { get; private set; }
     public MapTile GetTile(int x, int y)
@@ -327,6 +328,7 @@ public class Map : IMap
         }
 
         MapLoader.ReadBasicSection(this, mapIni);
+        MapLoader.ReadSpecialFlagsSection(this, mapIni);
         MapLoader.ReadMapSection(this, mapIni);
         MapLoader.ReadIsoMapPack(this, mapIni);
 
@@ -414,6 +416,7 @@ public class Map : IMap
     private void ReloadSections()
     {
         MapLoader.ReadBasicSection(this, LoadedINI);
+        MapLoader.ReadSpecialFlagsSection(this, LoadedINI);
         ReinitializeLighting();
     }
 
@@ -452,6 +455,7 @@ public class Map : IMap
 
         MapWriter.WriteMapSection(this, LoadedINI);
         MapWriter.WriteBasicSection(this, LoadedINI);
+        MapWriter.WriteSpecialFlagsSection(this, LoadedINI);
         MapWriter.WriteAITriggerTypes(this, LoadedINI);
         MapWriter.WriteIsoMapPack5(this, LoadedINI);
 
@@ -1960,6 +1964,7 @@ public class Map : IMap
         Rules = null;
         EditorConfig = null;
         Basic = null;
+        SpecialFlags = null;
 
         Aircraft.Clear();
         Infantry.Clear();

@@ -29,6 +29,7 @@ class Parser
         globalConstants.Add("VERTICAL_SPACING", Constants.UIVerticalSpacing);
         globalConstants.Add("BUTTON_HEIGHT", Constants.UIButtonHeight);
         globalConstants.Add("IS_RA2YR", Constants.IsRA2YR ? 1 : 0);
+        globalConstants.Add("IS_YR", Constants.HasYRWaypoints ? 1 : 0);
         globalConstants.Add("OBJECT_HEALTH_MAX", Constants.ObjectHealthMax);
         globalConstants.Add("IS_FLAT_WORLD", Constants.IsFlatWorld ? 1 : 0);
         globalConstants.Add("CELL_WIDTH", Constants.CellSizeX);

@@ -155,9 +155,9 @@ public class WaypointOptionsWindow : INItializableWindow
         WaypointGameUsage gameUsage = WaypointLooks.GetGameUsage(map, waypoint);
 
         if (gameUsage.HasFlag(WaypointGameUsage.HomeCell))
-            yield return (Translate(this, "HomeCell", "Initial camera position"), null);
+            yield return (Translate(this, "HomeCell", "Camera Start in the Basic options"), map.Basic);
         else if (gameUsage.HasFlag(WaypointGameUsage.AltHomeCell))
-            yield return (Translate(this, "AltHomeCell", "Initial camera position if global variable 0 is set"), null);
+            yield return (Translate(this, "AltHomeCell", "Alternative camera start, used if global variable 0 is set (AltHomeCell in [Basic])"), null);
 
         if (gameUsage.HasFlag(WaypointGameUsage.StartingLocation))
             yield return (string.Format(Translate(this, "StartingLocation", "Starting location of player {0}"), waypoint + 1), null);

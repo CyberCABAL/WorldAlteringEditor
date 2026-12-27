@@ -113,6 +113,7 @@ public class MapSetup
         map.Rules.Themes = themes;
         map.Rules.Speeches = evaSpeeches;
         map.Rules.Sounds = sounds;
+        map.Rules.Movies = GetMovies(gameConfigIniFiles.ArtIni).Union(GetMovies(gameConfigIniFiles.ArtFSIni), StringComparer.OrdinalIgnoreCase).ToList();
 
         Console.WriteLine();
         Console.WriteLine("Map created.");
@@ -121,6 +122,12 @@ public class MapSetup
         mapLoadErrors.AddRange(MapLoader.MapLoadErrors);
 
         return null;
+    }
+
+    private static IEnumerable<string> GetMovies(IniFile artIni)
+    {
+        IniSection section = artIni?.GetSection("Movies");
+        return section == null ? [] : section.Keys.Select(kvp => kvp.Value).Where(movie => !string.IsNullOrWhiteSpace(movie) && !Helpers.IsStringNoneValue(movie));
     }
 
     private Theater InitTheater()
