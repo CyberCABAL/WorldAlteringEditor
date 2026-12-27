@@ -101,11 +101,10 @@ public abstract class CopyTerrainCursorActionBase : CursorAction
 
             if ((EntryTypes & CopiedEntryType.Structure) == CopiedEntryType.Structure)
             {
-                cell.DoForAllBuildings(structure =>
+                foreach (var structure in cell.OriginStructures)
                 {
-                    if (structure.Position == cellCoords)
-                        copiedMapData.CopiedMapEntries.Add(new CopiedStructureEntry(offset, structure.ObjectType.ININame, structure.Owner.ININame, structure.HP, 0, structure.Facing, string.Empty) { RemapColor = structure.RemapColor });
-                });
+                    copiedMapData.CopiedMapEntries.Add(new CopiedStructureEntry(offset, structure.ObjectType.ININame, structure.Owner.ININame, structure.HP, 0, structure.Facing, string.Empty) { RemapColor = structure.RemapColor });
+                }
             }
 
             if ((EntryTypes & CopiedEntryType.Infantry) == CopiedEntryType.Infantry)

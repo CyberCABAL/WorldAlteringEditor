@@ -25,6 +25,14 @@ public class MapTile : IsoMapPack5Tile
     public MGTileImage TileImage { get; set; }
     public TerrainObject TerrainObject { get; set; }
     public List<Structure> Structures { get; set; } = new List<Structure>();
+
+    /// <summary>
+    /// Buildings that have this cell as their position (origin, foundation offset 0,0).
+    /// They are not necessarily included in <see cref="Structures"/>, because
+    /// a custom foundation can leave out the origin cell.
+    /// </summary>
+    public List<Structure> OriginStructures { get; } = new List<Structure>();
+
     public List<Unit> Vehicles { get; set; } = new List<Unit>();
     public List<Aircraft> Aircraft { get; set; } = new List<Aircraft>();
     public Infantry[] Infantry { get; set; } = new Infantry[SubCellCount];

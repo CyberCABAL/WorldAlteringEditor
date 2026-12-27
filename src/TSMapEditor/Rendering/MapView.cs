@@ -1049,18 +1049,16 @@ public class MapView : IMapView, IMapScreenCropper
 
         if ((EditorState.RenderObjectFlags & RenderObjectFlags.Structures) == RenderObjectFlags.Structures)
         {
-            // Do not use tile.DoForAllBuildings here due to lambdas being expensive due to memory allocation + function calls
-            for (int i = 0; i < tile.Structures.Count; i++)
+            // Go by the building's origin cell so that each building is only registered once.
+            // tile.Structures cannot be used for this, custom foundations do not always include the origin cell.
+            for (int i = 0; i < tile.OriginStructures.Count; i++)
             {
-                var structure = tile.Structures[i];
+                var structure = tile.OriginStructures[i];
 
-                if (structure.Position == tile.CoordsToPoint())
-                {
-                    AddStructureToRender(structure);
+                AddStructureToRender(structure);
 
-                    if (structure.ObjectType.AlphaShape != null && IsRenderFlagEnabled(RenderObjectFlags.AlphaLights))
-                        AddAlphaImageToRender(structure, structure.ObjectType.AlphaShape);
-                }
+                if (structure.ObjectType.AlphaShape != null && IsRenderFlagEnabled(RenderObjectFlags.AlphaLights))
+                    AddAlphaImageToRender(structure, structure.ObjectType.AlphaShape);
             }
         }
 

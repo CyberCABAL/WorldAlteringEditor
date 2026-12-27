@@ -1035,21 +1035,13 @@ public class Map : IMap
 
             cell.Structures.Add(structure);
         });
-        
+
+        GetTile(structure.Position)?.OriginStructures.Add(structure);
         Structures.Add(structure);
         if (structure.ObjectType.LightVisibility > 0)
         {
             structure.LightTiles(Tiles);
             CellLightingModified?.Invoke(this, new CellLightingEventArgs() {AffectedTiles = structure.LitTiles});
-        }
-    }
-
-    public void RemoveBuildingsFrom(Point2D cellCoords)
-    {
-        var cell = GetTile(cellCoords);
-        while (cell.Structures.Count > 0)
-        {
-            RemoveBuilding(cell.Structures[0]);
         }
     }
 
@@ -1065,6 +1057,7 @@ public class Map : IMap
                 cell.Structures.Remove(structure);
         });
 
+        GetTile(structure.Position)?.OriginStructures.Remove(structure);
         Structures.Remove(structure);
         if (structure.ObjectType.LightVisibility > 0)
         {

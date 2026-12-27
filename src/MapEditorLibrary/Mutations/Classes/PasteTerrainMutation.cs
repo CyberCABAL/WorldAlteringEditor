@@ -484,7 +484,7 @@ public class PasteTerrainMutation : Mutation
     private OriginalSmudgeInfo[] smudgeUndoData;
     private readonly TerrainObjectPlacement terrainObjectPlacement = new TerrainObjectPlacement();
     private Point2D[] vehicleCells;
-    private Point2D[] structureCells;
+    private Structure[] placedStructures;
     private PlacedInfantryInfo[] infantryLocations;
 
     private List<TechnoBase> placedObjects = new List<TechnoBase>();
@@ -683,7 +683,7 @@ public class PasteTerrainMutation : Mutation
         // Structures
         // **********
 
-        var structureCells = new List<Point2D>();
+        var placedStructures = new List<Structure>();
 
         foreach (var entry in copiedMapData.CopiedMapEntries.FindAll(e => e.EntryType == CopiedEntryType.Structure))
         {
@@ -738,10 +738,10 @@ public class PasteTerrainMutation : Mutation
             MutationTarget.Map.PlaceBuilding(building);
             placedObjects.Add(building);
 
-            structureCells.Add(cellCoords);
+            placedStructures.Add(building);
         }
 
-        this.structureCells = structureCells.ToArray();
+        this.placedStructures = placedStructures.ToArray();
 
         // ********
         // Infantry
@@ -835,9 +835,9 @@ public class PasteTerrainMutation : Mutation
             MutationTarget.Map.RemoveUnitsFrom(cellCoords);
         }
 
-        foreach (Point2D cellCoords in structureCells)
+        foreach (Structure structure in placedStructures)
         {
-            MutationTarget.Map.RemoveBuildingsFrom(cellCoords);
+            MutationTarget.Map.RemoveBuilding(structure);
         }
 
         foreach (var infantryInfo in infantryLocations)

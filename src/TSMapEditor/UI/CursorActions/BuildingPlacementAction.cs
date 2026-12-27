@@ -66,7 +66,7 @@ public class BuildingPlacementAction : CursorAction
             return;
 
         var tile = CursorActionTarget.Map.GetTile(cellCoords);
-        tile.Structures.Add(structure);
+        tile.OriginStructures.Add(structure);
         CursorActionTarget.TechnoUnderCursor = structure;
         CursorActionTarget.AddRefreshPoint(cellCoords, 10);
     }
@@ -75,9 +75,8 @@ public class BuildingPlacementAction : CursorAction
     {
         // Clear preview data
         var tile = CursorActionTarget.Map.GetTile(cellCoords);
-        if (tile.Structures.Contains(structure))
+        if (tile.OriginStructures.Remove(structure))
         {
-            tile.Structures.Remove(structure);
             CursorActionTarget.TechnoUnderCursor = null;
             CursorActionTarget.AddRefreshPoint(cellCoords, 10);
         }
