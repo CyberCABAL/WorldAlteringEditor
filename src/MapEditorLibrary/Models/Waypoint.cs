@@ -27,7 +27,7 @@ public class Waypoint : AbstractObject, IMovable
     private string _editorColor;
     /// <summary>
     /// Editor-only. The color of the waypoint in the UI.
-    /// If null, the color is automatic. Use <see cref="WaypointColors.GetInheritedColors"/>
+    /// If null, the color is automatic. Use <see cref="WaypointLooks.GetLooks"/>
     /// to get the color that it takes from the triggers, scripts and TeamTypes that use it.
     /// </summary>
     public string EditorColor

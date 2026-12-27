@@ -99,12 +99,14 @@ public class MapView : IMapView, IMapScreenCropper
         public Waypoint Waypoint;
         public Color Color;
         public Rectangle DrawRectangle;
+        public WaypointUsage Usage;
 
-        public WaypointDrawStruct(Waypoint waypoint, Color color, Rectangle drawRectangle)
+        public WaypointDrawStruct(Waypoint waypoint, Color color, Rectangle drawRectangle, WaypointUsage usage)
         {
             Waypoint = waypoint;
             Color = color;
             DrawRectangle = drawRectangle;
+            Usage = usage;
         }
     }
 
@@ -217,8 +219,11 @@ public class MapView : IMapView, IMapScreenCropper
 
     private List<WaypointDrawStruct> waypointsToRender = new List<WaypointDrawStruct>();
 
-    // The colors of waypoints whose color is automatic
-    private Dictionary<int, Color> inheritedWaypointColors = new Dictionary<int, Color>();
+    private Dictionary<int, WaypointLook> waypointLooks = new Dictionary<int, WaypointLook>();
+    private readonly List<Texture2D> waypointIcons = new List<Texture2D>();
+
+    // How much lower the number of a waypoint is drawn to make room for icons above it
+    private const int WaypointIconTextOffset = 4;
 
     private Stopwatch refreshStopwatch;
 
@@ -1301,11 +1306,11 @@ public class MapView : IMapView, IMapScreenCropper
                 continue;
             }
 
-            Color waypointColor = waypoint.EditorColor != null ? waypoint.XNAColor :
-                inheritedWaypointColors.GetValueOrDefault(waypoint.Identifier, Waypoint.DefaultColor);
+            WaypointLook look = waypointLooks.GetValueOrDefault(waypoint.Identifier, new WaypointLook(null, WaypointUsage.Other));
+            Color waypointColor = waypoint.EditorColor != null ? waypoint.XNAColor : look.InheritedColor ?? Waypoint.DefaultColor;
             var drawRectangle = new Rectangle(drawPoint.X, drawPoint.Y, EditorGraphics.GenericTileTexture.Width, EditorGraphics.GenericTileTexture.Height);
 
-            waypointsToRender.Add(new WaypointDrawStruct(waypoint, waypointColor, drawRectangle));
+            waypointsToRender.Add(new WaypointDrawStruct(waypoint, waypointColor, drawRectangle, look.Usage));
         }
 
         // Draw darkened background for all waypoints
@@ -1330,28 +1335,67 @@ public class MapView : IMapView, IMapScreenCropper
             int fontIndex = Constants.UIBoldFont;
             string waypointIdentifier = waypointsToRender[i].Waypoint.Identifier.ToString();
             var textDimensions = Renderer.GetTextDimensions(waypointIdentifier, fontIndex);
+            int yOffset = HasWaypointIcons(waypointsToRender[i].Usage) ? WaypointIconTextOffset : 0;
             Renderer.DrawStringWithShadow(waypointIdentifier, fontIndex,
                 new Vector2(waypointsToRender[i].DrawRectangle.X + ((Constants.CellSizeX - textDimensions.X) / 2),
-                waypointsToRender[i].DrawRectangle.Y + ((Constants.CellSizeY - textDimensions.Y) / 2)),
+                waypointsToRender[i].DrawRectangle.Y + ((Constants.CellSizeY - textDimensions.Y) / 2) + yOffset),
                 waypointsToRender[i].Color);
+        }
+
+        // Draw icons for what waypoints are used for
+        for (int i = 0; i < waypointsToRender.Count; i++)
+        {
+            if (HasWaypointIcons(waypointsToRender[i].Usage))
+                DrawWaypointIcons(waypointsToRender[i]);
+        }
+    }
+
+    /// <summary>
+    /// Only waypoints that are unused, or whose uses all have an icon, have icons.
+    /// </summary>
+    private static bool HasWaypointIcons(WaypointUsage usage) => !usage.HasFlag(WaypointUsage.Other);
+
+    /// <summary>
+    /// Draws the icons of a waypoint next to each other above its number.
+    /// </summary>
+    private void DrawWaypointIcons(WaypointDrawStruct waypoint)
+    {
+        waypointIcons.Clear();
+
+        if (waypoint.Usage == WaypointUsage.Unused)
+            waypointIcons.Add(EditorGraphics.WaypointUnusedTexture);
+        if (waypoint.Usage.HasFlag(WaypointUsage.Camera))
+            waypointIcons.Add(EditorGraphics.WaypointCameraTexture);
+        if (waypoint.Usage.HasFlag(WaypointUsage.Reveal))
+            waypointIcons.Add(EditorGraphics.WaypointRevealTexture);
+        if (waypoint.Usage.HasFlag(WaypointUsage.Sound))
+            waypointIcons.Add(EditorGraphics.WaypointSoundTexture);
+
+        int x = waypoint.DrawRectangle.X + ((Constants.CellSizeX - waypointIcons.Sum(icon => icon.Width)) / 2);
+        int bottom = waypoint.DrawRectangle.Y + (Constants.CellSizeY / 2) - 1;
+
+        foreach (Texture2D icon in waypointIcons)
+        {
+            Renderer.DrawTexture(icon, new Rectangle(x, bottom - icon.Height, icon.Width, icon.Height), Color.White);
+            x += icon.Width;
         }
     }
 
     /// <summary>
     /// Schedules the map to be re-rendered if changes to triggers, scripts, TeamTypes
-    /// or houses have changed the colors of waypoints.
+    /// or houses have changed the colors or icons of waypoints.
     /// </summary>
-    private void RefreshInheritedWaypointColors()
+    private void RefreshWaypointLooks()
     {
         if ((EditorState.RenderObjectFlags & RenderObjectFlags.Waypoints) != RenderObjectFlags.Waypoints)
             return;
 
-        Dictionary<int, Color> colors = WaypointColors.GetInheritedColors(Map);
+        Dictionary<int, WaypointLook> looks = WaypointLooks.GetLooks(Map);
 
-        if (colors.Count == inheritedWaypointColors.Count && !colors.Except(inheritedWaypointColors).Any())
+        if (looks.Count == waypointLooks.Count && !looks.Except(waypointLooks).Any())
             return;
 
-        inheritedWaypointColors = colors;
+        waypointLooks = looks;
         InvalidateMap();
     }
 
@@ -2287,7 +2331,7 @@ public class MapView : IMapView, IMapScreenCropper
 
         try
         {
-            RefreshInheritedWaypointColors();
+            RefreshWaypointLooks();
 
             if (mapInvalidated || cameraMoved)
             {

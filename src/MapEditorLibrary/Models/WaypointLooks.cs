@@ -5,10 +5,15 @@ using Microsoft.Xna.Framework;
 namespace MapEditorLibrary.Models;
 
 /// <summary>
-/// Finds out the colors of waypoints that have no color of their own
-/// from the triggers, scripts and TeamTypes that use the waypoints.
+/// How a waypoint looks on the map because of the things that use it.
 /// </summary>
-public static class WaypointColors
+/// <param name="InheritedColor">The color for the waypoint if it has none of its own. Null if its users don't agree on one.</param>
+public readonly record struct WaypointLook(Color? InheritedColor, WaypointUsage Usage);
+
+/// <summary>
+/// Finds out how waypoints look from the triggers, scripts and TeamTypes that use them.
+/// </summary>
+public static class WaypointLooks
 {
     /// <summary>
     /// Something that uses a waypoint.
@@ -16,15 +21,15 @@ public static class WaypointColors
     /// <param name="CustomColor">The color that the user has picked for it. Null if it has none.</param>
     /// <param name="HouseType">The house that it belongs to. Null if it has none.</param>
     /// <param name="IsUnowned">Whether it can't belong to a house, like a script that no TeamType uses.</param>
-    private readonly record struct WaypointUser(Color? CustomColor, HouseType HouseType, bool IsUnowned = false);
+    /// <param name="Usage">What it uses the waypoint for.</param>
+    private readonly record struct WaypointUser(Color? CustomColor, HouseType HouseType, bool IsUnowned = false, WaypointUsage Usage = WaypointUsage.Other);
 
     /// <summary>
-    /// Returns the colors that waypoints get from their users, by the number of the waypoint.
-    /// If the users that have a custom color all have the same one, it is the color of the waypoint.
+    /// Returns the looks of all waypoints, by the number of the waypoint.
+    /// If the users that have a custom color all have the same one, it is the inherited color.
     /// Otherwise, if all users belong to the same house, it is the color of the house.
-    /// Waypoints that get no color from their users are not included.
     /// </summary>
-    public static Dictionary<int, Color> GetInheritedColors(IMap map)
+    public static Dictionary<int, WaypointLook> GetLooks(IMap map)
     {
         var usersByWaypoint = new Dictionary<int, HashSet<WaypointUser>>();
 
@@ -57,6 +62,9 @@ public static class WaypointColors
                 AddUser(waypoint, user);
         }
 
+        // The game picks the places of random sounds from all waypoints of the map
+        var usageOfAllWaypoints = WaypointUsage.Unused;
+
         foreach (Trigger trigger in map.Triggers)
         {
             var user = new WaypointUser(trigger.EditorColor == null ? null : trigger.GetXNAColor(), trigger.HouseType);
@@ -74,8 +82,16 @@ public static class WaypointColors
             {
                 if (map.EditorConfig.TriggerActionTypes.TryGetValue(action.ActionIndex, out var actionType))
                 {
+                    var actionUser = user with { Usage = actionType.WaypointUsage };
+
+                    if (actionType.WaypointUsage != WaypointUsage.Other && !Array.Exists(actionType.Parameters,
+                        param => param?.TriggerParamType is TriggerParamType.Waypoint or TriggerParamType.WaypointZZ))
+                    {
+                        usageOfAllWaypoints |= actionType.WaypointUsage;
+                    }
+
                     for (int i = 0; i < actionType.Parameters.Length; i++)
-                        AddUserByParameter(actionType.Parameters[i]?.TriggerParamType, action.Parameters[i], user);
+                        AddUserByParameter(actionType.Parameters[i]?.TriggerParamType, action.Parameters[i], actionUser);
                 }
             }
         }
@@ -106,15 +122,29 @@ public static class WaypointColors
             }
         }
 
-        var colors = new Dictionary<int, Color>();
+        bool isMultiplayer = map.IsLikelyMultiplayer();
 
-        foreach (var (waypoint, users) in usersByWaypoint)
+        WaypointUsage GetUsage(int waypoint, HashSet<WaypointUser> users)
         {
-            if (GetColor(users) is Color color)
-                colors.Add(waypoint, color);
+            var usage = WaypointUsage.Unused;
+
+            foreach (WaypointUser user in users)
+                usage |= user.Usage;
+
+            // The game itself uses some waypoints, without anything on the map referring to them:
+            // the initial positions of the camera, the starting locations of players,
+            // and the special waypoint where transport aircraft without a target of their own unload
+            if (waypoint == map.Basic.HomeCell || waypoint == map.Basic.AltHomeCell)
+                usage |= WaypointUsage.Camera;
+
+            if ((isMultiplayer && waypoint < Constants.MultiplayerMaxPlayers) ||
+                waypoint == (Constants.IsRA2YR ? Constants.RA2_WAYPT_SPECIAL : Constants.TS_WAYPT_SPECIAL))
+                usage |= WaypointUsage.Other;
+
+            return usage == WaypointUsage.Unused ? usageOfAllWaypoints : usage;
         }
 
-        return colors;
+        return usersByWaypoint.ToDictionary(pair => pair.Key, pair => new WaypointLook(GetColor(pair.Value), GetUsage(pair.Key, pair.Value)));
     }
 
     private static Color? GetCustomColor(TeamType teamType) => teamType.EditorColor == null ? null : teamType.GetXNAColor();

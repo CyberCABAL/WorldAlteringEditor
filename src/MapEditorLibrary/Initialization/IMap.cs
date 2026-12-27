@@ -47,6 +47,7 @@ public interface IMap
     HouseType FindHouseType(string houseTypeName);
     House FindOrMakeHouse(string houseName);
     House FindHouse(string houseName);
+    bool IsLikelyMultiplayer();
     bool IsCoordWithinMap(int x, int y);
     bool IsCoordWithinMap(Point2D coord);
     void AddWaypoint(Waypoint waypoint);

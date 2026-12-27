@@ -15,6 +15,10 @@ public class EditorGraphics
     public Texture2D ImpassableCellHighlightTexture { get; private set; }
     public Texture2D IceGrowthHighlightTexture { get; private set; }
     public Texture2D RangeIndicatorTexture { get; private set; }
+    public Texture2D WaypointSoundTexture { get; private set; }
+    public Texture2D WaypointCameraTexture { get; private set; }
+    public Texture2D WaypointRevealTexture { get; private set; }
+    public Texture2D WaypointUnusedTexture { get; private set; }
 
     public EditorGraphics()
     {
@@ -25,6 +29,10 @@ public class EditorGraphics
         ImpassableCellHighlightTexture = AssetLoader.LoadTextureUncached("impassablehighlight.png");
         IceGrowthHighlightTexture = AssetLoader.LoadTextureUncached("icehighlight.png");
         RangeIndicatorTexture = AssetLoader.LoadTextureUncached("rangeindicator.png");
+        WaypointSoundTexture = AssetLoader.LoadTextureUncached("waypointsound.png");
+        WaypointCameraTexture = AssetLoader.LoadTextureUncached("waypointcamera.png");
+        WaypointRevealTexture = AssetLoader.LoadTextureUncached("waypointreveal.png");
+        WaypointUnusedTexture = AssetLoader.LoadTextureUncached("waypointunused.png");
     }
 
     public void DisposeAll()
@@ -36,5 +44,9 @@ public class EditorGraphics
         ImpassableCellHighlightTexture.Dispose();
         IceGrowthHighlightTexture.Dispose();
         RangeIndicatorTexture.Dispose();
+        WaypointSoundTexture.Dispose();
+        WaypointCameraTexture.Dispose();
+        WaypointRevealTexture.Dispose();
+        WaypointUnusedTexture.Dispose();
     }
 }

@@ -48,12 +48,19 @@ public class TriggerActionType
     public string Description { get; set; }
     public TriggerActionParam[] Parameters { get; } = new TriggerActionParam[MAX_PARAM_COUNT];
 
+    /// <summary>
+    /// What the action uses waypoints for. If it has no waypoint as a parameter
+    /// but still uses waypoints, the game picks them from all waypoints of the map.
+    /// </summary>
+    public WaypointUsage WaypointUsage { get; set; } = WaypointUsage.Other;
+
     public void ReadPropertiesFromIniSection(IniSection iniSection)
     {
         ID = iniSection.GetIntValue("IDOverride", ID);
         string untranslatedName = iniSection.GetStringValue(nameof(Name), string.Empty);
         Name = Translate(this, untranslatedName + ".Name", untranslatedName);
         Description = Translate(this, untranslatedName + ".Description", iniSection.GetStringValue(nameof(Description), string.Empty));
+        WaypointUsage = Enum.Parse<WaypointUsage>(iniSection.GetStringValue(nameof(WaypointUsage), nameof(WaypointUsage.Other)), true);
 
         for (int i = 0; i < Parameters.Length; i++)
         {

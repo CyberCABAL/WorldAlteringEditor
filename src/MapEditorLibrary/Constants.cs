@@ -124,6 +124,7 @@ public static class Constants
     public const int MultiplayerMaxPlayers = 8;
 
     public const int TS_WAYPT_SPECIAL = 100;
+    public const int RA2_WAYPT_SPECIAL = 700;
 
     public const string DefaultHouseTypeName = "Neutral";
 

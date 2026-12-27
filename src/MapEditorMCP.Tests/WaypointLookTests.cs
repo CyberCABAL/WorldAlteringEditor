@@ -2,6 +2,7 @@
 using MapEditorLibrary.CCEngine;
 using MapEditorLibrary.Initialization;
 using MapEditorLibrary.Models;
+using MapEditorLibrary.Models.Enums;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Microsoft.Xna.Framework;
 using Rampastring.Tools;
@@ -9,11 +10,15 @@ using Rampastring.Tools;
 namespace MapEditorMCP.Tests;
 
 [TestClass]
-public sealed class WaypointColorTests
+public sealed class WaypointLookTests
 {
     private const int Move = 3;
     private const int WaypointNumber = 27;
     private const string WaypointLetters = "AB";
+    private const int StartingWaypoint = 7;
+    private const int Sound = 2;
+    private const int RandomSound = 3;
+    private const int Reveal = 4;
 
     private static readonly HouseType Soviets = new("Soviets") { XNAColor = Color.Red };
     private static readonly HouseType Allies = new("Allies") { XNAColor = Color.Blue };
@@ -21,6 +26,8 @@ public sealed class WaypointColorTests
     private readonly List<Trigger> triggers = [];
     private readonly List<Script> scripts = [];
     private readonly List<TeamType> teamTypes = [];
+    private readonly BasicSection basic = new();
+    private bool isMultiplayer;
 
     private void AddTrigger(HouseType houseType, string color = null, int action = 0, int parameter = 6, string value = WaypointLetters)
     {
@@ -44,16 +51,36 @@ public sealed class WaypointColorTests
 
     private void AssertColor(Color? expected)
     {
+        Dictionary<int, WaypointLook> looks = GetLooks();
+        Assert.AreEqual(expected, looks[WaypointNumber].InheritedColor);
+        Assert.IsNull(looks[WaypointNumber + 1].InheritedColor);
+    }
+
+    private void AssertUsage(WaypointUsage expected, WaypointUsage expectedOfOthers = WaypointUsage.Unused)
+    {
+        Dictionary<int, WaypointLook> looks = GetLooks();
+        Assert.AreEqual(expected, looks[WaypointNumber].Usage);
+        Assert.AreEqual(expectedOfOthers, looks[WaypointNumber + 1].Usage);
+    }
+
+    private Dictionary<int, WaypointLook> GetLooks()
+    {
         var actionsIni = new IniFile();
         actionsIni.SetStringValue("Letters", "P7Type", "WaypointZZ");
         actionsIni.SetStringValue("Number", "P2Type", "Waypoint");
+        actionsIni.SetStringValue("Sound", "P7Type", "WaypointZZ");
+        actionsIni.SetStringValue("Sound", "WaypointUsage", "Sound");
+        actionsIni.SetStringValue("RandomSound", "WaypointUsage", "Sound");
+        actionsIni.SetStringValue("Reveal", "P7Type", "WaypointZZ");
+        actionsIni.SetStringValue("Reveal", "WaypointUsage", "Reveal");
+        string[] actionNames = ["Letters", "Number", "Sound", "RandomSound", "Reveal"];
 
         var editorConfig = new EditorConfig();
 
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < actionNames.Length; i++)
         {
             var actionType = new TriggerActionType(i);
-            actionType.ReadPropertiesFromIniSection(actionsIni.GetSection(i == 0 ? "Letters" : "Number"));
+            actionType.ReadPropertiesFromIniSection(actionsIni.GetSection(actionNames[i]));
             editorConfig.TriggerActionTypes.Add(i, actionType);
         }
 
@@ -66,14 +93,14 @@ public sealed class WaypointColorTests
         IMap map = DispatchProxy.Create<IMap, AITeamGroupTests.MapProxy>();
         var values = ((AITeamGroupTests.MapProxy)(object)map).Values;
         values["get_EditorConfig"] = editorConfig;
-        values["get_Waypoints"] = new List<Waypoint>() { new() { Identifier = WaypointNumber }, new() { Identifier = WaypointNumber + 1 } };
+        values["get_Waypoints"] = new List<Waypoint>() { new() { Identifier = WaypointNumber }, new() { Identifier = WaypointNumber + 1 }, new() { Identifier = StartingWaypoint } };
+        values["get_Basic"] = basic;
+        values["IsLikelyMultiplayer"] = isMultiplayer;
         values["get_Triggers"] = triggers;
         values["get_Scripts"] = scripts;
         values["get_TeamTypes"] = teamTypes;
 
-        Dictionary<int, Color> colors = WaypointColors.GetInheritedColors(map);
-        Assert.AreEqual(expected, colors.TryGetValue(WaypointNumber, out Color color) ? color : null);
-        Assert.IsFalse(colors.ContainsKey(WaypointNumber + 1));
+        return WaypointLooks.GetLooks(map);
     }
 
     private static Color GetNamedColor(string name) => Waypoint.SupportedColors.First(color => color.Name == name).Value;
@@ -97,6 +124,54 @@ public sealed class WaypointColorTests
 
     [TestMethod]
     public void UnusedWaypointsHaveNoColor() => AssertColor(null);
+
+    [TestMethod]
+    public void UsagesOfAllUsersAreCombined()
+    {
+        AssertUsage(WaypointUsage.Unused);
+
+        AddTrigger(Soviets, action: Sound);
+        AddTrigger(null, action: Sound);
+        AssertUsage(WaypointUsage.Sound);
+
+        AddTrigger(Soviets, action: Reveal);
+        AssertUsage(WaypointUsage.Sound | WaypointUsage.Reveal);
+
+        AddTeamType(Soviets);
+        AssertUsage(WaypointUsage.Sound | WaypointUsage.Reveal | WaypointUsage.Other);
+    }
+
+    [TestMethod]
+    public void UnusedScriptsCountAsUsers()
+    {
+        AddTrigger(Soviets, action: Sound);
+        AddScript();
+        AssertUsage(WaypointUsage.Sound | WaypointUsage.Other);
+    }
+
+    [TestMethod]
+    public void RandomSoundsCanPlayAtAllWaypoints()
+    {
+        AddTrigger(Soviets, action: RandomSound, value: string.Empty);
+        AssertUsage(WaypointUsage.Sound, WaypointUsage.Sound);
+
+        AddTrigger(Soviets, action: Reveal);
+        AssertUsage(WaypointUsage.Reveal, WaypointUsage.Sound);
+    }
+
+    [TestMethod]
+    public void WaypointsUsedByTheGameAreNotUnused()
+    {
+        basic.HomeCell = WaypointNumber;
+        AssertUsage(WaypointUsage.Camera);
+
+        basic.AltHomeCell = WaypointNumber + 1;
+        AssertUsage(WaypointUsage.Camera, WaypointUsage.Camera);
+
+        Assert.AreEqual(WaypointUsage.Unused, GetLooks()[StartingWaypoint].Usage);
+        isMultiplayer = true;
+        Assert.AreEqual(WaypointUsage.Other, GetLooks()[StartingWaypoint].Usage);
+    }
 
     [TestMethod]
     public void HouseColorNeedsASingleHouse()
