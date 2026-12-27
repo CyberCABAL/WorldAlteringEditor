@@ -6,16 +6,24 @@ namespace MapEditorLibrary.CCEngine;
 
 public class TriggerEventParam
 {
-    public TriggerEventParam(TriggerParamType triggerParamType, string nameOverride, List<string> presetOptions = null)
+    public TriggerEventParam(TriggerParamType triggerParamType, string nameOverride, List<string> presetOptions = null, List<string> specialValues = null)
     {
         TriggerParamType = triggerParamType;
         NameOverride = nameOverride;
         PresetOptions = presetOptions;
+        SpecialValues = specialValues;
     }
 
     public TriggerParamType TriggerParamType { get; }
     public string NameOverride { get; }
     public List<string> PresetOptions { get; }
+
+    /// <summary>
+    /// Values with a special meaning that the parameter accepts in addition to
+    /// the regular values of its type, for example "-1 Any House".
+    /// Only supported for HouseType parameters.
+    /// </summary>
+    public List<string> SpecialValues { get; }
 }
 
 public class TriggerEventType
@@ -89,7 +97,19 @@ public class TriggerEventType
                 }
             }
 
-            Parameters[i] = new TriggerEventParam(triggerParamType, nameOverride, presetOptions);
+            List<string> specialValues = null;
+            string specialValuesString = iniSection.GetStringValue($"P{i + 1}SpecialValues", null);
+            if (!string.IsNullOrWhiteSpace(specialValuesString))
+            {
+                specialValues = new List<string>(specialValuesString.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
+                for (int j = 0; j < specialValues.Count; j++)
+                {
+                    specialValues[j] = Translate(this, untranslatedName + ".Parameter" + i.ToString(CultureInfo.InvariantCulture) + ".SpecialValue" + j.ToString(CultureInfo.InvariantCulture), specialValues[j]);
+                }
+            }
+
+            Parameters[i] = new TriggerEventParam(triggerParamType, nameOverride, presetOptions, specialValues);
         }
     }
 }

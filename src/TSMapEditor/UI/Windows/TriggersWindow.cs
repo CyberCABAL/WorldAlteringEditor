@@ -456,7 +456,7 @@ public class TriggersWindow : INItializableWindow, IOpenable
         }
     }
 
-    private void HandleScrollOnEventOrActionParameterTextBox(string currentParameterValue, List<string> presetOptions, TriggerParamType paramType, EditorTextBox textBox)
+    private void HandleScrollOnEventOrActionParameterTextBox(string currentParameterValue, List<string> presetOptions, List<string> specialValues, TriggerParamType paramType, EditorTextBox textBox)
     {
         // If the parameter has preset options defined, allow scrolling them
         if (presetOptions != null && presetOptions.Count > 0)
@@ -491,7 +491,11 @@ public class TriggersWindow : INItializableWindow, IOpenable
                 HandleScrollWheelOnTextBoxAndList(map.LocalVariables, lv => lv.Index.ToString(CultureInfo.InvariantCulture), currentParameterValue, textBox);
                 break;
             case TriggerParamType.HouseType:
-                HandleScrollWheelOnTextBoxAndList(map.GetHouseTypes(), housetype => housetype.Index.ToString(CultureInfo.InvariantCulture), currentParameterValue, textBox);
+                var houseTypeValues = map.GetHouseTypes().Select(housetype => housetype.Index.ToString(CultureInfo.InvariantCulture));
+                if (specialValues != null)
+                    houseTypeValues = specialValues.Select(sv => sv.Split(' ')[0]).Concat(houseTypeValues);
+
+                HandleScrollWheelOnTextBoxAndList(houseTypeValues.ToList(), value => value, currentParameterValue, textBox);
                 break;
             case TriggerParamType.House:
                 HandleScrollWheelOnTextBoxAndList(map.GetHouses(), house => house.ID.ToString(CultureInfo.InvariantCulture), currentParameterValue, textBox);
@@ -596,7 +600,7 @@ public class TriggersWindow : INItializableWindow, IOpenable
 
         string currentParameterValue = triggerEvent.Parameters[paramIndex];
 
-        HandleScrollOnEventOrActionParameterTextBox(currentParameterValue, parameter.PresetOptions, parameter.TriggerParamType, textBox);
+        HandleScrollOnEventOrActionParameterTextBox(currentParameterValue, parameter.PresetOptions, parameter.SpecialValues, parameter.TriggerParamType, textBox);
     }
 
     private void TbActionParameterValue_MouseScrolled(object sender, InputEventArgs e)
@@ -621,7 +625,7 @@ public class TriggersWindow : INItializableWindow, IOpenable
 
         string currentParameterValue = triggerAction.Parameters[paramIndex];
 
-        HandleScrollOnEventOrActionParameterTextBox(currentParameterValue, parameter.PresetOptions, parameter.TriggerParamType, textBox);
+        HandleScrollOnEventOrActionParameterTextBox(currentParameterValue, parameter.PresetOptions, null, parameter.TriggerParamType, textBox);
     }
     #endregion
 
@@ -1270,9 +1274,8 @@ public class TriggersWindow : INItializableWindow, IOpenable
                 break;
             case TriggerParamType.HouseType:
                 selectHouseTypeWindow.IsForEvent = true;
-                paramValue = Conversions.IntFromString(triggerEvent.Parameters[paramIndex], -1);
-                HouseType houseType = map.GetHouseTypes().Find(ht => ht.Index == paramValue);
-                selectHouseTypeWindow.Open(houseType);
+                paramValue = Conversions.IntFromString(triggerEvent.Parameters[paramIndex], int.MinValue);
+                selectHouseTypeWindow.Open(paramValue, parameter.SpecialValues);
                 break;
             case TriggerParamType.House:
                 selectHouseWindow.IsForEvent = true;
@@ -1392,12 +1395,8 @@ public class TriggersWindow : INItializableWindow, IOpenable
                 // selectLocalVariableWindow.Open(existingLocalVariable);
                 break;
             case TriggerParamType.HouseType:
-                int houseTypeIndex = Conversions.IntFromString(paramValue, -1);
                 selectHouseTypeWindow.IsForEvent = false;
-                if (houseTypeIndex > -1 && houseTypeIndex < map.GetHouseTypes().Count)
-                    selectHouseTypeWindow.Open(map.GetHouseTypes()[houseTypeIndex]);
-                else
-                    selectHouseTypeWindow.Open(null);
+                selectHouseTypeWindow.Open(Conversions.IntFromString(paramValue, -1), null);
                 break;
             case TriggerParamType.House:
                 int houseIndex = Conversions.IntFromString(paramValue, -1);
@@ -2535,7 +2534,7 @@ public class TriggersWindow : INItializableWindow, IOpenable
             var parameter = triggerActionType?.Parameters[index];
             textBox.TextChanged -= TbActionParameterValue_TextChanged;
             textBox.Text = parameter == null ? triggerAction.Parameters[index] :
-                GetParamValueText(triggerAction.Parameters[index], parameter.TriggerParamType, parameter.PresetOptions);
+                GetParamValueText(triggerAction.Parameters[index], parameter.TriggerParamType, parameter.PresetOptions, null);
             textBox.TextColor = parameter == null ? UISettings.ActiveSettings.AltColor :
                 GetParamValueColor(triggerAction.Parameters[index], parameter.TriggerParamType);
             textBox.TextChanged += TbActionParameterValue_TextChanged;
@@ -2651,7 +2650,7 @@ public class TriggersWindow : INItializableWindow, IOpenable
             var parameter = triggerEventType?.Parameters[index];
             textBox.TextChanged -= TbEventParameterValue_TextChanged;
             textBox.Text = parameter == null ? triggerCondition.Parameters[index] :
-                GetParamValueText(triggerCondition.Parameters[index], parameter.TriggerParamType, parameter.PresetOptions);
+                GetParamValueText(triggerCondition.Parameters[index], parameter.TriggerParamType, parameter.PresetOptions, parameter.SpecialValues);
             textBox.TextColor = parameter == null ? UISettings.ActiveSettings.AltColor :
                 GetParamValueColor(triggerCondition.Parameters[index], parameter.TriggerParamType);
             textBox.TextChanged += TbEventParameterValue_TextChanged;
@@ -2762,7 +2761,7 @@ public class TriggersWindow : INItializableWindow, IOpenable
         }
     }
 
-    private string GetParamValueText(string paramValue, TriggerParamType paramType, List<string> presetOptions)
+    private string GetParamValueText(string paramValue, TriggerParamType paramType, List<string> presetOptions, List<string> specialValues)
     {
         bool intParseSuccess = int.TryParse(paramValue, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int intValue);
         if (paramValue == null)
@@ -2791,6 +2790,10 @@ public class TriggersWindow : INItializableWindow, IOpenable
             case TriggerParamType.HouseType:
                 if (intParseSuccess)
                 {
+                    string specialValue = specialValues?.Find(sv => sv.Split(' ')[0] == intValue.ToString(CultureInfo.InvariantCulture));
+                    if (specialValue != null)
+                        return specialValue;
+
                     var houseType = map.FindHouseType(intValue);
                     if (houseType == null)
                         return intValue.ToString() + Translate(this, "UnknownHouseType", " - Unknown HouseType");
